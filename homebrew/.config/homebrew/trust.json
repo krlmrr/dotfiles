@@ -10,7 +10,6 @@
     "nikitabobko/tap",
     "osx-cross/arm",
     "osx-cross/avr",
-    "oven-sh/bun",
     "qmk/qmk",
     "steipete/tap",
     "vheissulabs/tap"
@@ -24,7 +23,6 @@
     "osx-cross/arm/arm-none-eabi-gcc@8",
     "osx-cross/avr/avr-binutils",
     "osx-cross/avr/avr-gcc@8",
-    "oven-sh/bun/bun",
     "qmk/qmk/hid_bootloader_cli",
     "qmk/qmk/mdloader",
     "qmk/qmk/qmk",

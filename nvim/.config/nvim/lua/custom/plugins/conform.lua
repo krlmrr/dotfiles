@@ -83,10 +83,6 @@ return {
 					}),
 				},
 			},
-			format_on_save = {
-				lsp_fallback = true,
-				timeout_ms = 3000,
-			},
 			format_after_save = {
 				lsp_fallback = true,
 			},

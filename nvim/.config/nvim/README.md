@@ -9,18 +9,12 @@ nvim/
 ├── init.lua                 # Main configuration file
 ├── lazy-lock.json           # Plugin version lockfile
 └── lua/
-    ├── kickstart/
-    │   └── plugins/         # Optional kickstart modules
-    │       ├── autoformat.lua
-    │       └── debug.lua
-    └── custom/
-        └── plugins/         # Custom plugins (auto-loaded)
-            ├── init.lua
-            ├── autopairs.lua
-            ├── blade.lua
-            ├── conform.lua
-            ├── neo-tree.lua
-            └── noice.lua
+    ├── config/              # Options, keymaps, autocmds, theme
+    └── plugins/             # One file per plugin (auto-loaded)
+        ├── conform.lua
+        ├── lsp.lua
+        ├── neo-tree.lua
+        └── ...
 ```
 
 ## Plugins

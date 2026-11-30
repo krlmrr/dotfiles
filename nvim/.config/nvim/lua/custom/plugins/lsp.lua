@@ -176,25 +176,17 @@ return {
 		local capabilities = vim.lsp.protocol.make_client_capabilities()
 		capabilities = require("blink.cmp").get_lsp_capabilities(capabilities)
 
-		local mason_lspconfig = require("mason-lspconfig")
-		mason_lspconfig.setup({
-			ensure_installed = vim.tbl_keys(servers),
-			handlers = {
-				function(server_name)
-					if server_name == "intelephense" then
-						return
-					end
-					local server_config = servers[server_name] or {}
-					require("lspconfig")[server_name].setup({
-						capabilities = capabilities,
-						on_attach = on_attach,
-						settings = server_config.settings or server_config,
-						filetypes = server_config.filetypes,
-						init_options = server_config.init_options,
-					})
-				end,
-			},
+		vim.lsp.config("*", { capabilities = capabilities })
+		vim.lsp.config("lua_ls", { settings = servers.lua_ls.settings })
+
+		vim.api.nvim_create_autocmd("LspAttach", {
+			group = vim.api.nvim_create_augroup("LspKeymaps", { clear = true }),
+			callback = function(event)
+				on_attach(vim.lsp.get_client_by_id(event.data.client_id), event.buf)
+			end,
 		})
+
+		require("mason-lspconfig").setup({ ensure_installed = vim.tbl_keys(servers) })
 
 		-- Configure intelephense separately (nvim 0.11+ API)
 		local intelephense_licence_path = vim.fn.expand("~/Library/Application Support/intelephense/licence.txt")

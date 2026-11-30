@@ -154,6 +154,9 @@ return {
 				name = {
 					use_git_status_colors = true,
 				},
+				file_size = {
+					enabled = false,
+				},
 				git_status = {
 					symbols = {
 						added = "",

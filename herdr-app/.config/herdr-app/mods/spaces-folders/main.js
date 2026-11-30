@@ -3,14 +3,14 @@
 // its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
 // switch, right-click for its menu, drag to reorder.
 //
-// Cloned from Herdr's `spaces` (0.1.18) to add folders: the folder button by the
-// title makes one, its header folds it, dragging a space onto a header files it
+// Cloned from Herdr's `spaces` (0.1.18) to add folders: the folder button on a
+// machine's header makes one there, its header folds it, dragging a space onto a header files it
 // there, dropping it on a space outside or on the title takes it out, and
-// right-clicking a header renames or deletes it. Each machine has its own folders,
-// made from the folder button on its header (the title's is this computer's), and
-// they hold only that machine's spaces. A folder keeps spaces by name
-// (and machine),
-// so a project closed and reopened lands back in its folder.
+// right-clicking a header renames or deletes it, and its + makes a new space in it.
+// Each machine has its own folders, and they hold only that machine's spaces. A folder
+// keeps spaces by name (and machine), so a project closed and reopened lands back
+// in its folder, and by id while open, so a space renamed (an unnamed one follows
+// its terminal's cd) stays in it and its remembered name follows.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, InputState, Input } from "gpui-base";
@@ -113,11 +113,12 @@ export default class Spaces extends View {
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
-    // [{ id, name, machine (null: this computer), members: [memberKey()s], folded }], in the order they're drawn.
+    // [{ id, name, machine (null: this computer), members: [memberKey()s], ids: {space id: memberKey()}, folded }], in the order they're drawn.
     try { this.folders = JSON.parse(localStorage.getItem("folders") ?? "[]"); } catch { this.folders = []; }
     if (!Array.isArray(this.folders)) this.folders = [];
     this.overFolder = null; // a folder header a dragged space is over, or "out" for the title
     this.editing = null; // { id: folder id or "new", input } while a name is typed
+    this.making = null; // { folder, machine, known: space ids, since } while a folder's new space is on its way
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => this.refreshMachines(cx));
     // Refresh only when the refs could have changed (see `due`).
@@ -128,6 +129,12 @@ export default class Spaces extends View {
     const now = Date.now();
     const sp = spaces();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
+    if (this.making) {
+      const made = sp.find((s) => !this.making.known.has(s.id) && (s.machine ?? null) === this.making.machine);
+      if (made) this.file(made, this.making.folder);
+      if (made || now - this.making.since > 60000) { this.making = null; cx.notify(); }
+    }
+    if (this.followNames(sp)) cx.notify();
     const due = this.due(now, sp, panes());
     if (due.size) this.refreshGit(due, cx);
     if (sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now)) cx.notify();
@@ -327,15 +334,47 @@ export default class Spaces extends View {
 
   folderOf(w) {
     const key = this.memberKey(w);
-    return this.folders.find((f) => f.members.includes(key)) ?? null;
+    return this.folders.find((f) => f.ids?.[w.id] !== undefined) ?? this.folders.find((f) => f.members.includes(key)) ?? null;
   }
 
   // Put a space in a folder, or in none.
   file(w, id) {
     const key = this.memberKey(w);
-    for (const f of this.folders) f.members = f.members.filter((n) => n !== key);
-    this.folders.find((f) => f.id === id)?.members.push(key);
+    for (const f of this.folders) {
+      if (f.ids?.[w.id] !== undefined) { f.members = f.members.filter((n) => n !== f.ids[w.id]); delete f.ids[w.id]; }
+      f.members = f.members.filter((n) => n !== key);
+    }
+    const f = this.folders.find((f) => f.id === id);
+    if (f) { f.members.push(key); (f.ids ??= {})[w.id] = key; }
     this.saveFolders();
+  }
+
+  // A filed space whose name changed keeps its folder: its remembered name becomes
+  // the new one. Ids of spaces that are gone are forgotten (their names stay).
+  followNames(sp) {
+    const open = new Map(sp.map((s) => [s.id, s]));
+    let changed = false;
+    for (const f of this.folders) {
+      for (const [id, old] of Object.entries(f.ids ?? {})) {
+        const w = open.get(id);
+        if (!w) { delete f.ids[id]; changed = true; continue; }
+        const key = this.memberKey(w);
+        if (key === old) continue;
+        f.members = f.members.filter((n) => n !== old && n !== key);
+        f.members.push(key);
+        f.ids[id] = key;
+        changed = true;
+      }
+    }
+    if (changed) this.saveFolders();
+    return changed;
+  }
+
+  // A new space on the folder's machine, filed in it once it appears.
+  newIn(f) {
+    this.making = { folder: f.id, machine: f.machine ?? null, known: new Set(spaces().map((s) => s.id)), since: Date.now() };
+    if (f.folded) { f.folded = false; this.saveFolders(); }
+    run("space.new", { machine: f.machine ?? "" });
   }
 
   edit(id, value, cx, machine = null) {
@@ -423,6 +462,10 @@ export default class Spaces extends View {
       .child(div().flex_1().min_w(0).truncate().text_size(13).child(f.name))
       .when(f.folded && Boolean(status), (el) => el.child(div().flex_none().text_color(tone(t, status)).child(glyph(status))))
       .when(f.folded, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(String(mine.length))))
+      .child(div().id(`${id}-add`).flex_none().px(3).py(2).rounded(4).flex().items_center().text_color(t.dim)
+        .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(`New space in ${f.name}`)
+        .on_click((_e, cx) => { cx.stop_propagation(); this.newIn(f); cx.notify(); })
+        .child(svg("mods/workspace-chrome/plus.svg").size(11)))
       .child(svg(`mods/workspace-chrome/chevron-${f.folded ? "right" : "down"}.svg`).size(11).flex_none().text_color(t.dim));
   }
 
@@ -757,9 +800,6 @@ export default class Spaces extends View {
         .on_mouse_up("left", (_e, cx) => { if (this.pressed !== null) this.dropInto(null, cx); })
         .when(!collapsed, el => el.child(outTarget ? "Take out of folder" : "Spaces"))
         .child(h_flex().gap(2).flex_none()
-          .when(!collapsed, el => el.child(div().id("folder-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
-            .tooltip("New folder")
-            .on_click((_e, cx) => this.edit("new", "", cx)).child(svg("mods/files/folder.svg").size(14))))
           .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
             .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(14)))))
       .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)

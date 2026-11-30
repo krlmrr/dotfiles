@@ -197,7 +197,10 @@ return {
 
 		vim.lsp.config.intelephense = {
 			cmd = { "intelephense", "--stdio" },
-			filetypes = { "php" },
+			filetypes = { "php", "blade" },
+			get_language_id = function()
+				return "php"
+			end,
 			root_markers = { "composer.json", ".git" },
 			init_options = {
 				licenceKey = intelephense_licence_key,

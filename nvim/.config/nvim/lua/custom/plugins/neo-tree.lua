@@ -125,6 +125,9 @@ return {
 				mappings = {
 					["<bs>"] = "none",
 					["i"] = "file_details_float",
+					-- Diagonal trackpad swipes otherwise scroll the tree sideways
+					["<ScrollWheelLeft>"] = function() end,
+					["<ScrollWheelRight>"] = function() end,
 				},
 			},
 			-- Prevent Neo-tree from appearing in the middle of splits

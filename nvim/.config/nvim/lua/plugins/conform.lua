@@ -1,3 +1,24 @@
+local function vite_plus_root(dirname)
+	local config = vim.fs.find({
+		"vite.config.ts",
+		"vite.config.mts",
+		"vite.config.js",
+		"vite.config.mjs",
+	}, { upward = true, path = dirname })[1]
+
+	if not config then
+		return nil
+	end
+
+	local root = vim.fs.dirname(config)
+
+	if vim.fn.executable(root .. "/node_modules/.bin/vp") ~= 1 then
+		return nil
+	end
+
+	return root
+end
+
 return {
 	"stevearc/conform.nvim",
 	opts = {},
@@ -6,19 +27,39 @@ return {
 			formatters_by_ft = {
 				lua = { "stylua" },
 				html = { "prettier" },
-				javascript = { "prettier" },
-				typescript = { "prettier" },
+				javascript = { "vp_fmt", "prettier", stop_after_first = true },
+				typescript = { "vp_fmt", "prettier", stop_after_first = true },
+				css = { "vp_fmt", "prettier", stop_after_first = true },
 				-- Vue uses eslint_d which runs Prettier through ESLint (via eslint-plugin-prettier)
 				-- This gives you: Prettier formatting + Tailwind class sorting + Vue template rules
 				-- All in a single pass - no more cursor jumping!
 				vue = { "eslint_d", "prettier", stop_after_first = true },
-				json = { "prettier" },
+				json = { "vp_fmt", "prettier", stop_after_first = true },
 				xml = { "xmlformat" },
 				php = { "pint" },
 				blade = { "blade-formatter", "pint", stop_after_first = true },
 				rust = { "rustfmt" },
 			},
 			formatters = {
+				vp_fmt = {
+					command = function(_, ctx)
+						local root = vite_plus_root(ctx.dirname)
+
+						if not root then
+							return "vp"
+						end
+
+						return root .. "/node_modules/.bin/vp"
+					end,
+					args = { "fmt", "--stdin-filepath", "$FILENAME" },
+					stdin = true,
+					cwd = function(_, ctx)
+						return vite_plus_root(ctx.dirname)
+					end,
+					condition = function(_, ctx)
+						return vite_plus_root(ctx.dirname) ~= nil
+					end,
+				},
 				pint = {
 					command = "vendor/bin/pint",
 					args = { "$FILENAME" },

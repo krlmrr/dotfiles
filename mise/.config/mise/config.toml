@@ -1,6 +1,7 @@
 [tools]
 go = "latest"
 "github:webstonehq/tuxedo" = "latest"
+"npm:eslint_d" = "latest"
 php = "latest"
 
 [settings.upgrade]

@@ -30,10 +30,7 @@ return {
 				javascript = { "vp_fmt", "prettier", stop_after_first = true },
 				typescript = { "vp_fmt", "prettier", stop_after_first = true },
 				css = { "vp_fmt", "prettier", stop_after_first = true },
-				-- Vue uses eslint_d which runs Prettier through ESLint (via eslint-plugin-prettier)
-				-- This gives you: Prettier formatting + Tailwind class sorting + Vue template rules
-				-- All in a single pass - no more cursor jumping!
-				vue = { "eslint_d", "prettier", stop_after_first = true },
+				vue = { "eslint_d" },
 				json = { "vp_fmt", "prettier", stop_after_first = true },
 				xml = { "xmlformat" },
 				php = { "pint" },
@@ -96,7 +93,15 @@ return {
 					},
 				},
 				eslint_d = {
-					command = "eslint_d",
+					command = function()
+						local on_path = vim.fn.exepath("eslint_d")
+
+						if on_path ~= "" then
+							return on_path
+						end
+
+						return vim.fn.expand("~/.local/share/mise/shims/eslint_d")
+					end,
 					args = { "--fix-to-stdout", "--stdin", "--stdin-filename", "$FILENAME" },
 					stdin = true,
 					condition = function(_, ctx)

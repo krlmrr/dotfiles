@@ -10,7 +10,7 @@ Column {
   required property var t
   readonly property bool capturingKeys: inviteField.activeFocus
   property int cursor: -1
-  // Removing asks twice: the first click arms it for a few seconds.
+  // Right-click removes, asking twice: the first arms it for a few seconds.
   property string armedRemove: ""
 
   function move(step) {
@@ -80,9 +80,22 @@ Column {
           id: rowMouse
           anchors.fill: parent
           hoverEnabled: true
+          acceptedButtons: Qt.LeftButton | Qt.RightButton
           cursorShape: row.reachable ? Qt.PointingHandCursor : Qt.ArrowCursor
           onEntered: tab.cursor = row.index
-          onClicked: if (row.reachable) tab.callContact(row.modelData)
+          onClicked: function(mouse) {
+            if (mouse.button === Qt.RightButton) {
+              if (tab.armedRemove === row.modelData.id) {
+                tab.armedRemove = ""
+                tab.t.removeContact(row.modelData)
+              } else {
+                tab.armedRemove = row.modelData.id
+                disarm.restart()
+              }
+            } else if (row.reachable) {
+              tab.callContact(row.modelData)
+            }
+          }
         }
 
         Rectangle {
@@ -122,8 +135,8 @@ Column {
           Text {
             width: parent.width
             textFormat: Text.PlainText
-            text: row.modelData.status
-            color: Qt.darker(tab.t.bar.foreground, 1.4)
+            text: tab.armedRemove === row.modelData.id ? "right-click again to remove" : row.modelData.status
+            color: tab.armedRemove === row.modelData.id ? tab.t.bar.urgent : Qt.darker(tab.t.bar.foreground, 1.4)
             font.family: tab.t.bar.fontFamily
             font.pixelSize: Style.font.caption
             elide: Text.ElideRight
@@ -145,26 +158,6 @@ Column {
             foreground: tab.t.bar.foreground
             fontFamily: tab.t.bar.fontFamily
             onClicked: tab.t.setFavorite("contacts", row.modelData.email || row.modelData.name, !row.modelData.favorite)
-          }
-
-          Button {
-            // Hidden but still in the row, so the star never moves.
-            opacity: row.current || tab.armedRemove === row.modelData.id ? 1 : 0
-            enabled: opacity > 0
-            text: tab.armedRemove === row.modelData.id ? "Remove?" : "✕"
-            tooltipText: "Remove contact"
-            fontSize: Style.font.caption
-            foreground: tab.armedRemove === row.modelData.id ? tab.t.bar.urgent : tab.t.bar.foreground
-            fontFamily: tab.t.bar.fontFamily
-            onClicked: {
-              if (tab.armedRemove === row.modelData.id) {
-                tab.armedRemove = ""
-                tab.t.removeContact(row.modelData)
-              } else {
-                tab.armedRemove = row.modelData.id
-                disarm.restart()
-              }
-            }
           }
         }
       }

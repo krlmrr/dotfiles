@@ -1013,7 +1013,7 @@ Panel {
           text: {
             if (root.signedOut) return "l sign in"
             var tabs = "1–4 tabs · "
-            if (root.tab === "people") return tabs + "j/k move · ↵ call · f favorite"
+            if (root.tab === "people") return tabs + "↵ call · f favorite · right-click remove"
             if (root.tab === "rooms") return tabs + "j/k move · ↵ join · f favorite"
             if (root.tab === "settings") return tabs.slice(0, -3)
             if (root.ringing) return tabs + "a accept"

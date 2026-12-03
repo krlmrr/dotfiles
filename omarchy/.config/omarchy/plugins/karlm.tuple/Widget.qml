@@ -30,6 +30,25 @@ Panel {
     && latestVersion !== installedVersion
   property string contactsStamp: ""
 
+  // The call timer counts from the call's own start, so it stays right
+  // across a shell restart or when joining a call already under way. Until
+  // the call says when it started, it counts from when the widget saw it.
+  property real joinedAt: 0
+  property real now: Date.now()
+  readonly property real callStartedAt: {
+    var t = call && call.started_at ? Date.parse(call.started_at) : NaN
+    return isNaN(t) ? joinedAt : t
+  }
+  readonly property string callDuration: {
+    if (!inCall || callStartedAt <= 0) return ""
+    var total = Math.max(0, Math.floor((now - callStartedAt) / 1000))
+    var h = Math.floor(total / 3600)
+    var m = Math.floor(total / 60) % 60
+    var sec = total % 60
+    var pad = function(n) { return (n < 10 ? "0" : "") + n }
+    return h > 0 ? h + ":" + pad(m) + ":" + pad(sec) : m + ":" + pad(sec)
+  }
+
   readonly property string callState: call ? String(call.state || "") : ""
   readonly property string callDirection: call ? String(call.direction || "") : ""
   // A ringing call shows up as a call that is not yet active. The exact shape
@@ -146,6 +165,8 @@ Panel {
   }
 
   onInCallChanged: {
+    joinedAt = inCall ? Date.now() : 0
+    now = Date.now()
     if (inCall) {
       if (!idleHoldProc.running) idleHoldProc.running = true
       tab = "call"
@@ -654,6 +675,15 @@ Panel {
     onTriggered: if (!listsProc.running) listsProc.running = true
   }
 
+  // Ticks only while the timer is on screen.
+  Timer {
+    interval: 1000
+    running: root.inCall && root.opened
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: root.now = Date.now()
+  }
+
   Timer {
     id: noticeTimer
     interval: 4000
@@ -789,11 +819,26 @@ Panel {
             font.pixelSize: Style.font.display
           }
 
+          Text {
+            id: callTimer
+            visible: root.callDuration !== ""
+            anchors.right: parent.right
+            anchors.top: parent.top
+            textFormat: Text.PlainText
+            text: root.callDuration
+            color: root.bar.foreground
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.title
+            font.bold: true
+            font.features: { "tnum": 1 }
+          }
+
           Column {
             id: heroLabels
             anchors.left: parent.left
             anchors.leftMargin: Math.max(heroLogo.width, heroIcon.implicitWidth) + Style.space(14)
-            anchors.right: parent.right
+            anchors.right: callTimer.visible ? callTimer.left : parent.right
+            anchors.rightMargin: callTimer.visible ? Style.space(10) : 0
             anchors.verticalCenter: parent.verticalCenter
             spacing: Style.space(2)
 

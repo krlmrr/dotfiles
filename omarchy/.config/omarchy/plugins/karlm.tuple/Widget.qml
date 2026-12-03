@@ -352,6 +352,8 @@ Panel {
     PanelKeyCatcher {
       id: keyCatcher
       anchors.fill: parent
+      // An open device dropdown takes j/k, Enter and Esc for itself.
+      blocked: sinkDropdown.popupOpen || sourceDropdown.popupOpen
       onMoveRequested: function(dx, dy) {
         if (root.contacts.length === 0) return
         if (!root.cursorActive) { root.cursorActive = true; return }
@@ -538,114 +540,26 @@ Panel {
           foreground: root.bar.foreground
         }
 
-        Column {
+        Dropdown {
+          id: sinkDropdown
           visible: root.daemonRunning && root.sinks.length > 0
           width: parent.width
-          spacing: Style.space(2)
-
-          Text {
-            text: "Output"
-            color: Qt.darker(root.bar.foreground, 1.4)
-            font.family: root.bar.fontFamily
-            font.pixelSize: Style.font.caption
-            font.bold: true
-            font.letterSpacing: 1.2
-            font.capitalization: Font.AllUppercase
-          }
-
-          Repeater {
-            model: root.sinks
-
-            Rectangle {
-              id: sinkRow
-              required property var modelData
-              readonly property bool selected: modelData.name === root.defaultSink
-
-              width: parent.width
-              implicitHeight: sinkLabel.implicitHeight + Style.space(10)
-              radius: Style.cornerRadius > 0 ? Style.space(6) : 0
-              color: sinkMouse.containsMouse ? Style.selectedFillFor(root.bar.foreground, Color.accent) : "transparent"
-
-              Text {
-                id: sinkLabel
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: Style.space(8)
-                anchors.rightMargin: Style.space(8)
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: (sinkRow.selected ? "● " : "○ ") + sinkRow.modelData.label
-                color: root.bar.foreground
-                font.family: root.bar.fontFamily
-                font.pixelSize: Style.font.bodySmall
-                font.bold: sinkRow.selected
-                elide: Text.ElideRight
-              }
-
-              MouseArea {
-                id: sinkMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.setSink(sinkRow.modelData.name)
-              }
-            }
-          }
+          label: "Output"
+          fontFamily: root.bar.fontFamily
+          options: root.sinks.map(function(d) { return { value: d.name, label: d.label } })
+          value: root.defaultSink
+          onChanged: function(v) { root.setSink(v) }
         }
 
-        Column {
+        Dropdown {
+          id: sourceDropdown
           visible: root.daemonRunning && root.sources.length > 0
           width: parent.width
-          spacing: Style.space(2)
-
-          Text {
-            text: "Microphone"
-            color: Qt.darker(root.bar.foreground, 1.4)
-            font.family: root.bar.fontFamily
-            font.pixelSize: Style.font.caption
-            font.bold: true
-            font.letterSpacing: 1.2
-            font.capitalization: Font.AllUppercase
-          }
-
-          Repeater {
-            model: root.sources
-
-            Rectangle {
-              id: sourceRow
-              required property var modelData
-              readonly property bool selected: modelData.name === root.defaultSource
-
-              width: parent.width
-              implicitHeight: sourceLabel.implicitHeight + Style.space(10)
-              radius: Style.cornerRadius > 0 ? Style.space(6) : 0
-              color: sourceMouse.containsMouse ? Style.selectedFillFor(root.bar.foreground, Color.accent) : "transparent"
-
-              Text {
-                id: sourceLabel
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: Style.space(8)
-                anchors.rightMargin: Style.space(8)
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: (sourceRow.selected ? "● " : "○ ") + sourceRow.modelData.label
-                color: root.bar.foreground
-                font.family: root.bar.fontFamily
-                font.pixelSize: Style.font.bodySmall
-                font.bold: sourceRow.selected
-                elide: Text.ElideRight
-              }
-
-              MouseArea {
-                id: sourceMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.setSource(sourceRow.modelData.name)
-              }
-            }
-          }
+          label: "Microphone"
+          fontFamily: root.bar.fontFamily
+          options: root.sources.map(function(d) { return { value: d.name, label: d.label } })
+          value: root.defaultSource
+          onChanged: function(v) { root.setSource(v) }
         }
 
         PanelSeparator {

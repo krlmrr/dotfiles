@@ -326,9 +326,9 @@ Panel {
         favorite: !!c.favorited
       })
     }
-    // By state first (online, in a call, idle, offline), then favorites
+    // By state first (in a call, online, idle, offline), then favorites
     // first within a state, then by name.
-    var rank = { "available": 0, "in call": 1, "idle": 2 }
+    var rank = { "in call": 0, "available": 1, "idle": 2 }
     list.sort(function(a, b) {
       var ra = rank[a.status] !== undefined ? rank[a.status] : 3
       var rb = rank[b.status] !== undefined ? rank[b.status] : 3

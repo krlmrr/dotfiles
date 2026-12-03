@@ -103,11 +103,55 @@ Panel {
     return parts.join(" · ")
   }
 
+  // Who was on the call at the last state, by id, to tell joins from leaves.
+  property var knownParticipants: ({})
+
+  function notify(title, body) {
+    Quickshell.execDetached(["notify-send", "-a", "Tuple", "-i", "tuple", "-t", "5000", title, body || ""])
+  }
+
+  function names(list) {
+    if (list.length <= 2) return list.join(" and ")
+    return list.slice(0, -1).join(", ") + " and " + list[list.length - 1]
+  }
+
+  onParticipantsChanged: {
+    if (!inCall) return
+    var now = {}
+    var joined = []
+    for (var i = 0; i < participants.length; i++) {
+      var p = participants[i]
+      if (p.isSelf) continue
+      var key = p.id || p.email || p.name
+      now[key] = p.name
+      if (knownParticipants[key] === undefined) joined.push(p.name)
+    }
+    var left = []
+    for (var k in knownParticipants)
+      if (now[k] === undefined) left.push(knownParticipants[k])
+    knownParticipants = now
+    if (joined.length > 0) notify(names(joined) + " joined the call")
+    if (left.length > 0) notify(names(left) + " left the call")
+  }
+
   onInCallChanged: {
     if (inCall) {
       if (!idleHoldProc.running) idleHoldProc.running = true
       tab = "call"
+      // The people already there are announced with the join, not one by one.
+      var others = []
+      var known = {}
+      for (var i = 0; i < participants.length; i++) {
+        var p = participants[i]
+        if (p.isSelf) continue
+        known[p.id || p.email || p.name] = p.name
+        others.push(p.name)
+      }
+      knownParticipants = known
+      notify("You joined a Tuple call", others.length > 0 ? "With " + names(others) : "No one else is here yet")
     } else {
+      notify("Tuple call ended")
+      knownParticipants = {}
       if (holdingIdle) releaseIdle()
       localMuted = false
       webcamOn = false
@@ -186,8 +230,9 @@ Panel {
     try { s = JSON.parse(line) } catch (e) { return }
     user = s.user || {}
     signedOut = !(user && user.id)
-    inCallFlag = !!s.in_call
+    // The call before the flag: joining reads who is already on the call.
     call = s.call || null
+    inCallFlag = !!s.in_call
     logCall(call)
     appVersion = String(s.app_version || "")
     updateVersion = s.available_update_version ? String(s.available_update_version) : ""

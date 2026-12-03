@@ -33,7 +33,7 @@ A few things live outside the repo:
    runs `tuple-update` (from `linuxbin`) when `~/.local/bin/tuple` is missing;
    it fetches the latest release, checks its sha256, and installs it. `dot
    update` keeps it current (see Updating); restart a running daemon afterwards
-   with `tuple off && tuple on`. Sign in once
+   with `tuple stop && tuple start`. Sign in once
    per machine with `tuple login`. `hypr/autostart.lua` starts the daemon and
    the `karlm.tuple` bar widget drives calls.
 

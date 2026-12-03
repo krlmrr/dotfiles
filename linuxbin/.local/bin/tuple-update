@@ -42,6 +42,8 @@ chmod +x "$download"
 mv -f "$download" "$target"
 
 echo "Installed Tuple $version${installed:+ (was $installed)}."
-if pgrep -f "$target on" >/dev/null; then
-  echo "The running daemon is still the old version; restart it with: tuple off && tuple on"
+# Any tuple command starts the daemon when none runs, so match the binary,
+# not a subcommand.
+if pgrep -x tuple >/dev/null; then
+  echo "The running daemon is still the old version; restart it with: tuple stop && tuple start"
 fi

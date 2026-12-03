@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# Tuple, Rust, and Omarchy and herdr plugins: the updates no package manager
+# owns, so the menu's Update covers them as well as `dot update`.
+[[ -x $HOME/.local/bin/dot ]] || exit 0
+exec "$HOME/.local/bin/dot" update --extras

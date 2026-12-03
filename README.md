@@ -31,8 +31,9 @@ A few things live outside the repo:
 
 2. **Tuple.** The Linux client is a single binary, not a package. `dot install`
    runs `tuple-update` (from `linuxbin`) when `~/.local/bin/tuple` is missing;
-   it fetches the latest release, checks its sha256, and installs it. Run
-   `tuple-update` any time to update, then `tuple off && tuple on`. Sign in once
+   it fetches the latest release, checks its sha256, and installs it. `dot
+   update` keeps it current (see Updating); restart a running daemon afterwards
+   with `tuple off && tuple on`. Sign in once
    per machine with `tuple login`. `hypr/autostart.lua` starts the daemon and
    the `karlm.tuple` bar widget drives calls.
 
@@ -50,6 +51,23 @@ A few things live outside the repo:
 4. **owe wallpaper daemon.** Its installer writes
    `~/.config/omarchy/hooks/theme-set.d/10-owe-sync`, so reinstall owe rather
    than copying the hook.
+
+## Updating
+
+```bash
+dot update
+```
+
+One command updates everything: it pulls this repo and relinks, then:
+
+- **Linux** runs `omarchy update` (system and AUR packages, mise, migrations).
+  Its `post-update` hook (`omarchy/.config/omarchy/hooks/post-update.d/dotfiles.hook`)
+  runs `dot update --extras`, so the Omarchy menu's Update does the extras too.
+- **macOS** runs `brew update && brew upgrade`, `mise up`, then the extras.
+
+The extras are the updates no package manager owns: Rust toolchains (`rustup`),
+Tuple, Omarchy plugins (omacast) and herdr plugins. `dot update --extras` runs
+only those. A failed step is reported at the end without stopping the rest.
 
 ## Prerequisites
 

@@ -253,7 +253,53 @@ PYHOOK
 echo "Done."
 }
 
+# Everything no package manager owns. Runs from `dot update` on macOS and from
+# the Omarchy post-update hook on Linux, so `omarchy update` and the menu's
+# Update cover it too. One failure must not stop the rest, so each step
+# reports and the function carries on.
+update_extras() {
+    failed=()
+    step() {
+        echo -e "\n\033[32m$1\033[0m"
+        shift
+        "$@" || failed+=("$*")
+    }
+
+    command -v rustup >/dev/null 2>&1 && step "Update Rust toolchains" rustup update
+    [ -x "$HOME/.local/bin/tuple-update" ] && step "Update Tuple" "$HOME/.local/bin/tuple-update"
+    command -v omarchy-plugin-update >/dev/null 2>&1 && step "Update Omarchy plugins" omarchy-plugin-update --yes
+    command -v herdr >/dev/null 2>&1 && step "Update herdr plugins" herdr plugin update --yes
+
+    if [ ${#failed[@]} -gt 0 ]; then
+        echo -e "\n\033[33mThese updates failed:\033[0m"
+        printf '  %s\n' "${failed[@]}"
+        return 1
+    fi
+}
+
 case "${1:-help}" in
+    update)
+        if [ "${2:-}" = "--extras" ]; then
+            update_extras
+            exit
+        fi
+        # --autostash: local edits to tracked files are normal here and would
+        # otherwise stop the rebase before anything else gets updated.
+        git -C "$DOTFILES" pull --rebase --autostash && install_packages \
+            || echo "Could not update the dotfiles repo; carrying on."
+        case "$(uname)" in
+            Linux)
+                # System and AUR packages, mise, migrations, then the
+                # post-update hook runs `dot update --extras`.
+                omarchy-update
+                ;;
+            Darwin)
+                brew update && brew upgrade
+                command -v mise >/dev/null 2>&1 && MISE_MINIMUM_RELEASE_AGE=0 mise up
+                update_extras
+                ;;
+        esac
+        ;;
     pull)
         git -C "$DOTFILES" pull --rebase
         # Edits to existing files are already live through the symlinks; only
@@ -291,7 +337,7 @@ case "${1:-help}" in
             || echo "  (no host list — dot install falls back to a default)"
         ;;
     *)
-        echo "usage: dot {install|pull|push [message]|status}"
+        echo "usage: dot {install|update|pull|push [message]|status}"
         exit 2
         ;;
 esac

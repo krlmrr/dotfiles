@@ -4,49 +4,144 @@ import Quickshell.Io
 import qs.Commons
 import qs.Ui
 
+// Tuple in the bar: the state comes live from `tuple state follow`, and the
+// panel's tabs (Call, People, Rooms, Settings) drive the rest of the CLI.
+// Capture is left out: the Linux client has no transcription models yet.
 Panel {
   id: root
   moduleName: "karlm.tuple"
   ipcTarget: "karlm.tuple"
 
-  readonly property string phoneIcon: String.fromCodePoint(0xF03F2)
   readonly property string mutedIcon: String.fromCodePoint(0xF036D)
   readonly property string sharingIcon: String.fromCodePoint(0xF1483)
 
+  // --- State from the daemon ------------------------------------------------
   property bool daemonRunning: false
   property bool signedOut: false
-  property bool inCall: false
-  property bool muted: false
-  property bool sharing: false
-  property bool holdingIdle: false
-  property string callUrl: ""
-  property string notice: ""
+  property var user: ({})
+  property var call: null
+  property bool inCallFlag: false
+  property string appVersion: ""
+  property string updateVersion: ""
+  property string contactsStamp: ""
+
+  readonly property string callState: call ? String(call.state || "") : ""
+  readonly property string callDirection: call ? String(call.direction || "") : ""
+  // A ringing call shows up as a call that is not yet active. The exact shape
+  // is unconfirmed on Linux, so both spellings are accepted; logCall() keeps
+  // what the daemon really sends.
+  readonly property bool ringing: call !== null
+    && (callState === "ringing" || callState === "incoming"
+        || (callDirection === "incoming" && !inCallFlag && callState !== "active"))
+  readonly property bool inCall: inCallFlag && !ringing
+  readonly property string callId: call ? String(call.id || call.call_id || "") : ""
+  readonly property string callTitle: call ? String(call.title || "") : ""
+  readonly property string callSummary: call ? String(call.summary || "") : ""
+  readonly property var participants: normalizeParticipants(call)
+  readonly property string callerName: {
+    for (var i = 0; i < participants.length; i++)
+      if (!participants[i].isSelf) return participants[i].name
+    return call && call.caller ? String(call.caller.full_name || call.caller.short_name || call.caller) : "Someone"
+  }
+
+  // Mute and sharing come from the call when it says so; until then the
+  // widget keeps what it last asked for.
+  property bool localMuted: false
+  property bool pwSharing: false
+  readonly property bool muted: {
+    if (call && call.muted !== undefined) return !!call.muted
+    for (var i = 0; i < participants.length; i++)
+      if (participants[i].isSelf && participants[i].muted !== undefined) return !!participants[i].muted
+    return localMuted
+  }
+  readonly property bool sharing: {
+    if (call && call.sharer_user_id !== undefined && call.sharer_user_id !== null)
+      return String(call.sharer_user_id) === String(user.id)
+    return pwSharing
+  }
+  property bool webcamOn: false
+  property bool handRaised: false
+
+  // --- Lists, read when the panel opens or the daemon says they changed -----
   property var contacts: []
+  property var rooms: []
+  property var machines: []
+  property var cameras: []
+  property var settings: ({})
+  property string personalUrl: ""
+  property string callUrl: ""
+
   property var sinks: []
   property var sources: []
   property string defaultSink: ""
   property string defaultSource: ""
-  property bool cursorActive: false
-  property int cursorIndex: 0
+
+  // --- Panel ------------------------------------------------------------------
+  property string tab: "call"
+  readonly property var tabs: [
+    { value: "call", label: "Call" },
+    { value: "people", label: "People" },
+    { value: "rooms", label: "Rooms" },
+    { value: "settings", label: "Settings" }
+  ]
+  property string notice: ""
+  property bool holdingIdle: false
+  property string notifiedCallId: ""
+  property string lastLoggedCall: ""
 
   readonly property bool showLogo: !inCall || (!muted && !sharing)
-  readonly property string barIcon:!inCall ? phoneIcon : (sharing ? sharingIcon : (muted ? mutedIcon : phoneIcon))
+  readonly property string barIcon: sharing ? sharingIcon : (muted ? mutedIcon : "")
   readonly property string statusText: {
     if (!daemonRunning) return "Offline"
     if (signedOut) return "Signed out"
+    if (ringing) return callerName + " is calling"
     if (!inCall) return "Available"
     var parts = ["In a call"]
     if (muted) parts.push("muted")
     if (sharing) parts.push("sharing")
+    if (handRaised) parts.push("hand raised")
     return parts.join(" · ")
   }
 
   onInCallChanged: {
     if (inCall) {
       if (!idleHoldProc.running) idleHoldProc.running = true
-    } else if (holdingIdle) {
-      releaseIdle()
+      tab = "call"
+    } else {
+      if (holdingIdle) releaseIdle()
+      localMuted = false
+      webcamOn = false
+      handRaised = false
+      callUrl = ""
     }
+  }
+
+  onRingingChanged: {
+    if (ringing && callId !== notifiedCallId) {
+      notifiedCallId = callId
+      tab = "call"
+      notifyProc.command = ["bash", "-c",
+        "a=$(notify-send -a Tuple -i tuple -u critical -A accept=Accept -w 'Tuple call' \"$1 is calling you\"); " +
+        "[ \"$a\" = accept ] && tuple call accept ${2:+--call \"$2\"}", "_", callerName, callId]
+      notifyProc.running = true
+    } else if (!ringing && notifyProc.running) {
+      notifyProc.running = false
+    }
+  }
+
+  onOpenedChanged: {
+    if (!opened) return
+    refreshLists()
+    if (!audioProc.running) audioProc.running = true
+  }
+
+  implicitWidth: button.implicitWidth
+  implicitHeight: button.implicitHeight
+
+  // --- Helpers ------------------------------------------------------------------
+  function say(text) {
+    notice = text
+    noticeTimer.restart()
   }
 
   function releaseIdle() {
@@ -54,21 +149,133 @@ Panel {
     Quickshell.execDetached(["omarchy-shell", "idle", "enable"])
   }
 
-  function tuple(args) {
+  function normalizeParticipants(c) {
+    var list = []
+    var raw = c && c.participants ? c.participants : []
+    for (var i = 0; i < raw.length; i++) {
+      var p = raw[i]
+      if (typeof p !== "object" || p === null) p = { name: String(p) }
+      var person = p.user || p
+      var id = String(person.id || p.user_id || p.participant_id || "")
+      list.push({
+        id: id,
+        name: String(person.full_name || person.short_name || person.name || person.email || "Someone"),
+        email: String(person.email || ""),
+        muted: p.muted,
+        isSelf: id !== "" && id === String(user.id)
+      })
+    }
+    return list
+  }
+
+  // Keep every new call shape the daemon sends, so a field the widget
+  // guesses at can be checked against a real call.
+  function logCall(c) {
+    if (!c) return
+    var json = JSON.stringify(c)
+    if (json === lastLoggedCall) return
+    lastLoggedCall = json
+    Quickshell.execDetached(["bash", "-c",
+      "d=\"${XDG_CACHE_HOME:-$HOME/.cache}/karlm.tuple\"; mkdir -p \"$d\"; " +
+      "printf '%s\\n' \"$1\" >> \"$d/calls.jsonl\"; tail -n 200 \"$d/calls.jsonl\" > \"$d/calls.tmp\" && mv \"$d/calls.tmp\" \"$d/calls.jsonl\"",
+      "_", json])
+  }
+
+  function applyState(line) {
+    var s
+    try { s = JSON.parse(line) } catch (e) { return }
+    user = s.user || {}
+    signedOut = !(user && user.id)
+    inCallFlag = !!s.in_call
+    call = s.call || null
+    logCall(call)
+    appVersion = String(s.app_version || "")
+    updateVersion = s.available_update_version ? String(s.available_update_version) : ""
+    var stamp = JSON.stringify([s.contacts, s.rooms, s.invites])
+    if (stamp !== contactsStamp) {
+      contactsStamp = stamp
+      if (opened) refreshLists()
+    }
+  }
+
+  // Commands run one at a time so a failure can be reported with its own
+  // message. Calls that wait on someone else (call start) skip the queue.
+  property var queue: []
+  function run(args, ok, onFail) {
+    queue.push({ args: args, ok: ok || "", onFail: onFail || null })
+    runNext()
+  }
+  function runNext() {
+    if (actionProc.running || queue.length === 0) return
+    var job = queue.shift()
+    actionProc.job = job
+    actionProc.command = ["tuple"].concat(job.args)
+    actionProc.running = true
+  }
+  function detached(args) {
     Quickshell.execDetached(["tuple"].concat(args))
-    refreshSoon.restart()
   }
 
-  function say(text) {
-    notice = text
-    noticeTimer.restart()
+  function refreshLists() {
+    if (daemonRunning && !signedOut && !listsProc.running) listsProc.running = true
   }
 
-  function refresh() {
-    if (!statusProc.running) statusProc.running = true
-    if (!callStateProc.running) callStateProc.running = true
-    if (root.opened && root.daemonRunning && !root.signedOut && !contactsProc.running) contactsProc.running = true
-    if (root.opened && !audioProc.running) audioProc.running = true
+  function parseLists(text) {
+    var lines = String(text || "").split("\n")
+    var settingsOut = {}
+    for (var i = 0; i < lines.length; i++) {
+      var tabAt = lines[i].indexOf("\t")
+      if (tabAt < 0) continue
+      var kind = lines[i].slice(0, tabAt)
+      var body = lines[i].slice(tabAt + 1)
+      if (kind === "setting") {
+        var f = body.split(" | ")
+        if (f.length >= 2) settingsOut[f[0].trim()] = f[1].trim()
+        continue
+      }
+      var data
+      try { data = JSON.parse(body) } catch (e) { continue }
+      if (!Array.isArray(data)) continue
+      if (kind === "contacts") contacts = sortContacts(data)
+      else if (kind === "rooms") {
+        rooms = data
+        for (var r = 0; r < data.length; r++)
+          if (data[r].kind === "personal") personalUrl = String(data[r].http_value || "")
+      }
+      else if (kind === "machines") machines = data
+      else if (kind === "cameras") cameras = data
+    }
+    settings = settingsOut
+  }
+
+  function contactStatus(c) {
+    var status = String(c.status || "").replace(/_/g, " ")
+    if (status === "online" || status === "available") return c.idle ? "idle" : "available"
+    if (status === "busy" || status === "in call") return "in call"
+    return status || "offline"
+  }
+
+  function sortContacts(data) {
+    var list = []
+    for (var i = 0; i < data.length; i++) {
+      var c = data[i]
+      list.push({
+        id: String(c.id),
+        email: String(c.email || ""),
+        name: String(c.full_name || c.short_name || c.email),
+        status: contactStatus(c),
+        favorite: !!c.favorited
+      })
+    }
+    var rank = { "available": 0, "idle": 1, "in call": 2 }
+    list.sort(function(a, b) {
+      if (a.favorite !== b.favorite) return a.favorite ? -1 : 1
+      var ra = rank[a.status] !== undefined ? rank[a.status] : 3
+      var rb = rank[b.status] !== undefined ? rank[b.status] : 3
+      if (ra !== rb) return ra - rb
+      return a.name.localeCompare(b.name)
+    })
+    return list
   }
 
   function parseAudio(text) {
@@ -79,13 +286,15 @@ Panel {
       var f = lines[i].split("\t")
       if (f[0] === "default-sink") defaultSink = f[1] || ""
       else if (f[0] === "default-source") defaultSource = f[1] || ""
-      else if (f[0] === "sink" && f.length >= 3) outputs.push({ name: f[1], label: f[2] })
-      else if (f[0] === "source" && f.length >= 3) inputs.push({ name: f[1], label: f[2] })
+      else if (f[0] === "sink" && f.length >= 3) outputs.push({ value: f[1], label: f[2] })
+      else if (f[0] === "source" && f.length >= 3) inputs.push({ value: f[1], label: f[2] })
     }
     sinks = outputs
     sources = inputs
   }
 
+  // Tuple on Linux always uses the system default devices, so picking one
+  // sets the default and moves Tuple's live streams onto it.
   function setSink(name) {
     defaultSink = name
     Quickshell.execDetached(["bash", "-c", "pactl set-default-sink \"$1\"; pactl list sink-inputs | awk '/^Sink Input #/{id=substr($3,2)} /application\\.(process\\.binary|name) = \"[Tt]uple/{print id}' | while read -r i; do pactl move-sink-input \"$i\" \"$1\"; done", "_", name])
@@ -96,112 +305,150 @@ Panel {
     Quickshell.execDetached(["bash", "-c", "pactl set-default-source \"$1\"; pactl list source-outputs | awk '/^Source Output #/{id=substr($3,2)} /application\\.(process\\.binary|name) = \"[Tt]uple/{print id}' | while read -r i; do pactl move-source-output \"$i\" \"$1\"; done", "_", name])
   }
 
-  function contactStatus(contact) {
-    var status = String(contact.status || "").replace(/_/g, " ")
-    if (status === "online" || status === "available") return contact.idle ? "idle" : "available"
-    if (status === "busy" || status === "in call") return "in call"
-    return status || "unavailable"
-  }
-
-  function parseContacts(text) {
-    var list = []
-    var parsed = []
-    try {
-      parsed = JSON.parse(String(text || "[]"))
-    } catch (e) {
-      parsed = []
-    }
-    for (var i = 0; i < parsed.length; i++) {
-      var c = parsed[i]
-      list.push({ id: String(c.id), email: c.email, name: c.full_name || c.short_name || c.email, status: contactStatus(c), favorite: !!c.favorited })
-    }
-    list.sort(function(a, b) {
-      if (a.favorite !== b.favorite) return a.favorite ? -1 : 1
-      var rank = { "available": 0, "in call": 1 }
-      var ra = rank[a.status] !== undefined ? rank[a.status] : 2
-      var rb = rank[b.status] !== undefined ? rank[b.status] : 2
-      if (ra !== rb) return ra - rb
-      return a.name.localeCompare(b.name)
-    })
-    contacts = list
-    cursorIndex = Math.min(cursorIndex, Math.max(0, list.length - 1))
-  }
-
+  // --- Actions --------------------------------------------------------------------
   function startDaemon() {
-    Quickshell.execDetached(["tuple", "start"])
+    detached(["start"])
     say("Starting Tuple…")
-    refreshSoon.restart()
+  }
+
+  function stopDaemon() {
+    run(["stop"], "Tuple stopped")
+  }
+
+  function restartDaemon() {
+    Quickshell.execDetached(["bash", "-c", "tuple stop; sleep 1; tuple start"])
+    say("Restarting Tuple…")
   }
 
   function signIn() {
-    Quickshell.execDetached(["tuple", "login"])
+    detached(["login"])
     say("Finish signing in in your browser…")
-    refreshSoon.restart()
   }
 
+  function signOut() {
+    run(["logout"], "Signed out")
+  }
+
+  // A new call is a call in your personal room, which is what the deprecated
+  // `tuple new` did; it is the fallback when the room is not known yet.
   function newCall() {
-    if (!newProc.running) newProc.running = true
+    var url = personalUrl
+    if (url) {
+      run(["rooms", "join", url], "Call started, link copied")
+      callUrl = url
+      Quickshell.execDetached(["wl-copy", url])
+    } else {
+      run(["new"], "Call started")
+    }
     say("Starting a call…")
+  }
+
+  function join(target) {
+    var t = String(target || "").trim()
+    if (!t) return
+    run(["call", "join", t], "Joined")
+    var m = t.match(/https?:\/\/\S+/)
+    if (m) callUrl = m[0]
+    say("Joining…")
   }
 
   function joinFromClipboard() {
     if (!clipboardProc.running) clipboardProc.running = true
   }
 
-  function joinUrl(text) {
-    var m = String(text || "").match(/https?:\/\/\S*tuple\S*/)
-    if (!m) {
-      say("No Tuple link on your clipboard")
-      return
-    }
-    tuple(["call", "join", m[0]])
-    inCall = true
-    say("Joining…")
+  function callPerson(target, name) {
+    detached(["call", "start", target])
+    say("Calling " + (name || target) + "…")
   }
 
-  function callContact(contact) {
-    tuple(["call", "start", contact.email || contact.name])
-    inCall = true
-    say("Calling " + contact.name + "…")
+  function accept() {
+    run(callId ? ["call", "accept", "--call", callId] : ["call", "accept"], "Call accepted")
   }
 
   function toggleMute() {
     if (!inCall) return
-    tuple(["call", muted ? "unmute" : "mute"])
-    muted = !muted
+    var next = !muted
+    run(["call", next ? "mute" : "unmute"])
+    localMuted = next
   }
 
   function toggleShare() {
     if (!inCall) return
-    tuple([sharing ? "unshare" : "share"])
+    run([sharing ? "unshare" : "share"])
     say(sharing ? "Stopping share…" : "Pick a screen to share…")
   }
 
-  function endCall() {
-    tuple(["call", "leave"])
-    inCall = false
-    muted = false
-    sharing = false
-    callUrl = ""
-    say("Call ended")
+  function toggleWebcam() {
+    if (!inCall) return
+    run(["webcam", webcamOn ? "stop" : "start"])
+    say(webcamOn ? "Webcam off" : "Pick a camera and click Share Webcam")
+    webcamOn = !webcamOn
+  }
+
+  function toggleHand() {
+    if (!inCall) return
+    run(["call", handRaised ? "lower-hand" : "raise-hand"], handRaised ? "Hand lowered" : "Hand raised")
+    handRaised = !handRaised
+  }
+
+  function react(name) {
+    if (inCall) run(["call", "react", name])
+  }
+
+  function setCallField(field, value) {
+    if (inCall) run(["call", "edit", "--" + field, value], field === "title" ? "Title saved" : "Summary saved")
+  }
+
+  function addParticipant(person) {
+    if (inCall && person) run(["call", "participants", "add", person], "Ringing…")
+  }
+
+  function removeParticipant(person) {
+    if (inCall && person) run(["call", "participants", "remove", person], "Removed")
   }
 
   function copyCallUrl() {
-    if (!callUrl) return
-    Quickshell.execDetached(["wl-copy", callUrl])
+    var url = callUrl || personalUrl
+    if (!url) return
+    Quickshell.execDetached(["wl-copy", url])
     say("Call link copied")
   }
 
-  onOpenedChanged: {
-    if (!opened) return
-    cursorActive = false
-    cursorIndex = 0
-    refresh()
+  function leave() {
+    run(["call", "leave"], "Left the call")
   }
 
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  function setFavorite(kind, target, on) {
+    run([kind, on ? "favorite" : "unfavorite", target])
+  }
 
+  function removeContact(c) {
+    run(["contacts", "remove", c.email || c.name], "Removed " + c.name)
+  }
+
+  function invite(email) {
+    var e = String(email || "").trim()
+    if (e) run(["contacts", "invite", e], "Invited " + e)
+  }
+
+  function joinRoom(room) {
+    run(["rooms", "join", room.http_value || room.slug], "Joined")
+    callUrl = String(room.http_value || "")
+  }
+
+  function createRoom(name) {
+    var n = String(name || "").trim()
+    if (n) run(["rooms", "create", n], "Created " + n)
+  }
+
+  function setSetting(name, value) {
+    var s = Object.assign({}, settings)
+    s[name] = value
+    settings = s
+    run(["set", name, value])
+  }
+
+  // --- Processes ------------------------------------------------------------------
   Process {
     id: statusProc
     command: ["pgrep", "-x", "tuple"]
@@ -209,50 +456,61 @@ Panel {
       root.daemonRunning = exitCode === 0
       if (!root.daemonRunning) {
         root.signedOut = false
-        root.inCall = false
-        root.muted = false
-        root.sharing = false
+        root.inCallFlag = false
+        root.call = null
+      } else if (!followProc.running) {
+        followProc.running = true
       }
     }
   }
 
+  // Only started once pgrep finds the daemon: like most tuple commands it
+  // would otherwise start the daemon itself, undoing a `tuple stop`.
   Process {
-    id: callStateProc
-    command: ["bash", "-c", "tuple state --format json 2>/dev/null | jq -r 'if .in_call == true then \"in-call\" else empty end, if (.user.id // 0) == 0 then \"signed-out\" else empty end'; pw-link -l 2>/dev/null | grep -q 'tuple:input' && echo sharing; true"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        var out = String(text || "")
-        var connected = out.indexOf("in-call") !== -1
-        root.signedOut = out.indexOf("signed-out") !== -1
-        if (root.signedOut) root.contacts = []
-        root.sharing = connected && out.indexOf("sharing") !== -1
-        if (connected === root.inCall) return
-        root.inCall = connected
-        if (!connected) {
-          root.muted = false
-          root.callUrl = ""
+    id: followProc
+    command: ["tuple", "state", "follow", "--format", "json"]
+    stdout: SplitParser {
+      onRead: function(line) { root.applyState(line) }
+    }
+  }
+
+  Process {
+    id: actionProc
+    property var job: null
+    stdout: StdioCollector { id: actionOut }
+    stderr: StdioCollector { id: actionErr }
+    onExited: function(exitCode) {
+      var job = actionProc.job
+      if (exitCode === 0) {
+        if (job && job.ok) root.say(job.ok)
+      } else {
+        var msg = (String(actionErr.text || "") + "\n" + String(actionOut.text || "")).trim().split("\n")
+        var line = ""
+        for (var i = 0; i < msg.length; i++) {
+          var m = msg[i].match(/"error":"([^"]+)"/)
+          line = m ? m[1] : msg[i].replace(/^[0-9:.]+\|[0-9|]+\w+\|/, "").replace(/^error:\s*/, "")
+          if (line) break
         }
+        root.say(line || "That didn't work")
+        if (job && job.onFail) job.onFail()
       }
+      root.refreshLists()
+      Qt.callLater(root.runNext)
     }
   }
 
   Process {
-    id: idleHoldProc
-    command: ["bash", "-c", "omarchy-shell idle status 2>/dev/null | grep -q '\"stayAwake\":false' && omarchy-shell idle disable >/dev/null && echo held"]
+    id: listsProc
+    command: ["bash", "-c",
+      "for k in contacts rooms machines; do printf '%s\\t%s\\n' \"$k\" \"$(tuple $k list --format json 2>/dev/null | jq -c . 2>/dev/null)\"; done; " +
+      "printf 'cameras\\t%s\\n' \"$(tuple webcam list --format json 2>/dev/null | jq -c . 2>/dev/null)\"; " +
+      "tuple settings 2>/dev/null | sed 's/^/setting\\t/'; " +
+      "pw-link -l 2>/dev/null | grep -q 'tuple:input' && printf 'sharing\\t1\\n'; true"]
     stdout: StdioCollector {
       onStreamFinished: {
-        if (String(text || "").indexOf("held") === -1) return
-        root.holdingIdle = true
-        if (!root.inCall) root.releaseIdle()
+        root.pwSharing = String(text || "").indexOf("sharing\t1") !== -1
+        root.parseLists(text)
       }
-    }
-  }
-
-  Process {
-    id: contactsProc
-    command: ["tuple", "contacts", "list", "--format", "json"]
-    stdout: StdioCollector {
-      onStreamFinished: root.parseContacts(text)
     }
   }
 
@@ -268,41 +526,46 @@ Panel {
     id: clipboardProc
     command: ["wl-paste", "--no-newline"]
     stdout: StdioCollector {
-      onStreamFinished: root.joinUrl(text)
-    }
-  }
-
-  Process {
-    id: newProc
-    command: ["bash", "-c", "out=$(tuple new 2>&1); if [[ $out == *'already joining'* ]]; then tuple call leave >/dev/null 2>&1; sleep 1; out=$(tuple new 2>&1); fi; printf '%s\\n' \"$out\""]
-    stdout: StdioCollector {
       onStreamFinished: {
-        var output = String(text || "")
-        var m = output.match(/https?:\/\/\S+/)
-        if (!m) {
-          root.say(output.trim().split("\n")[0] || "Couldn't start a call")
-          return
-        }
-        root.callUrl = m[0]
-        root.inCall = true
-        Quickshell.execDetached(["wl-copy", root.callUrl])
-        root.say("Call started, link copied")
+        var m = String(text || "").match(/https?:\/\/\S*tuple\S*/)
+        if (m) root.join(m[0])
+        else root.say("No Tuple link on your clipboard")
       }
     }
   }
 
+  Process {
+    id: notifyProc
+  }
+
+  Process {
+    id: idleHoldProc
+    command: ["bash", "-c", "omarchy-shell idle status 2>/dev/null | grep -q '\"stayAwake\":false' && omarchy-shell idle disable >/dev/null && echo held"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (String(text || "").indexOf("held") === -1) return
+        root.holdingIdle = true
+        if (!root.inCall) root.releaseIdle()
+      }
+    }
+  }
+
+  // pgrep is cheap; the state itself streams in through followProc.
   Timer {
-    interval: root.opened ? 3000 : 10000
+    interval: 5000
     running: true
     repeat: true
     triggeredOnStart: true
-    onTriggered: root.refresh()
+    onTriggered: if (!statusProc.running) statusProc.running = true
   }
 
+  // Screen sharing on Linux is only visible in PipeWire, so check it while
+  // in a call and the call itself does not say who is sharing.
   Timer {
-    id: refreshSoon
-    interval: 800
-    onTriggered: root.refresh()
+    interval: 3000
+    running: root.inCall && !(root.call && root.call.sharer_user_id !== undefined)
+    repeat: true
+    onTriggered: if (!listsProc.running) listsProc.running = true
   }
 
   Timer {
@@ -311,6 +574,7 @@ Panel {
     onTriggered: root.notice = ""
   }
 
+  // --- Bar ------------------------------------------------------------------------
   Component {
     id: logoIcon
     Item {
@@ -331,14 +595,23 @@ Panel {
     // The Tuple logo, except while muted or sharing in a call: those glyphs
     // show a state worth seeing at a glance.
     iconComponent: root.showLogo ? logoIcon : null
-    active: root.inCall
+    active: root.inCall || root.ringing
     tooltipText: "Tuple: " + root.statusText
     onPressed: function(b) {
       if (b === Qt.RightButton && root.inCall) root.toggleMute()
       else root.toggle()
     }
+
+    SequentialAnimation on opacity {
+      running: root.ringing
+      loops: Animation.Infinite
+      onRunningChanged: if (!running) button.opacity = 1
+      NumberAnimation { to: 0.35; duration: Style.duration(500); easing.type: Easing.OutCubic }
+      NumberAnimation { to: 1; duration: Style.duration(500); easing.type: Easing.OutCubic }
+    }
   }
 
+  // --- Panel ----------------------------------------------------------------------
   KeyboardPanel {
     id: panel
     anchorItem: button
@@ -346,22 +619,22 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: keyCatcher
-    contentWidth: panel.fittedContentWidth(Style.space(380))
+    contentWidth: panel.fittedContentWidth(Style.space(400))
     contentHeight: panel.fittedContentHeight(column.implicitHeight)
 
     PanelKeyCatcher {
       id: keyCatcher
       anchors.fill: parent
-      // An open device dropdown takes j/k, Enter and Esc for itself.
-      blocked: sinkDropdown.popupOpen || sourceDropdown.popupOpen
+      // A text field or an open dropdown takes the keys for itself.
+      blocked: callTab.capturingKeys || peopleTab.capturingKeys || roomsTab.capturingKeys || settingsTab.capturingKeys
       onMoveRequested: function(dx, dy) {
-        if (root.contacts.length === 0) return
-        if (!root.cursorActive) { root.cursorActive = true; return }
-        var step = dy !== 0 ? dy : dx
-        root.cursorIndex = Math.max(0, Math.min(root.contacts.length - 1, root.cursorIndex + step))
+        if (root.tab === "people") peopleTab.move(dy !== 0 ? dy : dx)
+        else if (root.tab === "rooms") roomsTab.move(dy !== 0 ? dy : dx)
       }
       onActivateRequested: {
-        if (root.cursorActive && root.cursorIndex < root.contacts.length) root.callContact(root.contacts[root.cursorIndex])
+        if (root.tab === "people") peopleTab.activate()
+        else if (root.tab === "rooms") roomsTab.activate()
+        else if (root.ringing) root.accept()
       }
       onCloseRequested: root.close()
       onTabRequested: function(direction) { root.switchPanel(direction) }
@@ -375,12 +648,26 @@ Panel {
           if (k === "l") root.signIn()
           return
         }
-        if (k === "n") root.newCall()
-        if (k === "j") root.joinFromClipboard()
-        if (k === "m") root.toggleMute()
-        if (k === "s") root.toggleShare()
-        if (k === "e") root.endCall()
-        if (k === "c") root.copyCallUrl()
+        var index = "1234".indexOf(k)
+        if (index !== -1) {
+          root.tab = root.tabs[index].value
+          return
+        }
+        if (root.tab === "people") { peopleTab.key(k); return }
+        if (root.tab === "rooms") { roomsTab.key(k); return }
+        if (root.tab !== "call") return
+        if (root.ringing && k === "a") root.accept()
+        else if (!root.inCall) {
+          if (k === "n") root.newCall()
+          if (k === "j") root.joinFromClipboard()
+        } else {
+          if (k === "m") root.toggleMute()
+          if (k === "s") root.toggleShare()
+          if (k === "w") root.toggleWebcam()
+          if (k === "h") root.toggleHand()
+          if (k === "c") root.copyCallUrl()
+          if (k === "e") root.leave()
+        }
       }
 
       Column {
@@ -392,9 +679,10 @@ Panel {
 
         Item {
           width: parent.width
-          implicitHeight: Math.max(heroIcon.implicitHeight, heroLabels.implicitHeight)
+          implicitHeight: Math.max(heroLogo.height, heroLabels.implicitHeight)
 
           TupleLogo {
+            id: heroLogo
             visible: root.showLogo
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
@@ -413,19 +701,19 @@ Panel {
             color: root.bar.foreground
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.display
-            opacity: root.daemonRunning ? 1.0 : 0.5
           }
 
           Column {
             id: heroLabels
-            anchors.left: heroIcon.right
-            anchors.leftMargin: Style.space(14)
+            anchors.left: parent.left
+            anchors.leftMargin: Math.max(heroLogo.width, heroIcon.implicitWidth) + Style.space(14)
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: Style.space(2)
 
             Text {
-              text: "Tuple"
+              textFormat: Text.PlainText
+              text: root.user.short_name ? "Tuple · " + root.user.short_name : "Tuple"
               color: root.bar.foreground
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.title
@@ -469,199 +757,65 @@ Panel {
           onClicked: root.signIn()
         }
 
-        Flow {
+        ButtonGroup {
           visible: root.daemonRunning && !root.signedOut
           width: parent.width
-          spacing: Style.space(6)
-
-          Button {
-            visible: !root.inCall
-            text: "New call"
-            fontSize: Style.font.bodySmall
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            bordered: true
-            onClicked: root.newCall()
-          }
-
-          Button {
-            visible: !root.inCall
-            text: "Join link"
-            fontSize: Style.font.bodySmall
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            bordered: true
-            onClicked: root.joinFromClipboard()
-          }
-
-          Button {
-            visible: root.inCall
-            text: root.muted ? "Unmute" : "Mute"
-            fontSize: Style.font.bodySmall
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            bordered: true
-            onClicked: root.toggleMute()
-          }
-
-          Button {
-            visible: root.inCall
-            text: root.sharing ? "Stop sharing" : "Share screen"
-            fontSize: Style.font.bodySmall
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            bordered: true
-            onClicked: root.toggleShare()
-          }
-
-          Button {
-            visible: root.inCall && root.callUrl !== ""
-            text: "Copy link"
-            fontSize: Style.font.bodySmall
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            bordered: true
-            onClicked: root.copyCallUrl()
-          }
-
-          Button {
-            visible: root.inCall
-            text: "End call"
-            fontSize: Style.font.bodySmall
-            foreground: root.bar.urgent
-            fontFamily: root.bar.fontFamily
-            bordered: true
-            onClicked: root.endCall()
-          }
-        }
-
-        PanelSeparator {
-          visible: root.daemonRunning
+          options: root.tabs
+          value: root.tab
+          fontSize: Style.font.bodySmall
           foreground: root.bar.foreground
-        }
-
-        Dropdown {
-          id: sinkDropdown
-          visible: root.daemonRunning && root.sinks.length > 0
-          width: parent.width
-          label: "Output"
           fontFamily: root.bar.fontFamily
-          options: root.sinks.map(function(d) { return { value: d.name, label: d.label } })
-          value: root.defaultSink
-          onChanged: function(v) { root.setSink(v) }
+          focusable: false
+          onChanged: function(v) { root.tab = v }
         }
 
-        Dropdown {
-          id: sourceDropdown
-          visible: root.daemonRunning && root.sources.length > 0
+        CallTab {
+          id: callTab
+          t: root
           width: parent.width
-          label: "Microphone"
-          fontFamily: root.bar.fontFamily
-          options: root.sources.map(function(d) { return { value: d.name, label: d.label } })
-          value: root.defaultSource
-          onChanged: function(v) { root.setSource(v) }
+          visible: root.daemonRunning && !root.signedOut && root.tab === "call"
         }
 
-        PanelSeparator {
-          visible: root.daemonRunning && root.sinks.length > 0
-          foreground: root.bar.foreground
-        }
-
-        Text {
-          visible: root.daemonRunning && root.contacts.length === 0
+        PeopleTab {
+          id: peopleTab
+          t: root
           width: parent.width
-          textFormat: Text.PlainText
-          text: root.signedOut ? "Signed out of Tuple. Sign in to see your contacts." : "No contacts yet."
-          color: Qt.darker(root.bar.foreground, 1.4)
-          font.family: root.bar.fontFamily
-          font.pixelSize: Style.font.bodySmall
+          visible: root.daemonRunning && !root.signedOut && root.tab === "people"
         }
 
-        Column {
-          id: contactList
-          visible: root.daemonRunning && root.contacts.length > 0
+        RoomsTab {
+          id: roomsTab
+          t: root
           width: parent.width
-          spacing: Style.space(2)
+          visible: root.daemonRunning && !root.signedOut && root.tab === "rooms"
+        }
 
-          Repeater {
-            model: root.contacts
-
-            Rectangle {
-              id: row
-              required property var modelData
-              required property int index
-              readonly property bool current: root.cursorActive && root.cursorIndex === index
-              readonly property bool reachable: modelData.status === "available"
-
-              width: contactList.width
-              implicitHeight: labels.implicitHeight + Style.space(10)
-              radius: Style.cornerRadius > 0 ? Style.space(6) : 0
-              color: current ? Style.selectedFillFor(root.bar.foreground, Color.accent) : "transparent"
-
-              Rectangle {
-                id: presenceDot
-                width: Style.space(7)
-                height: width
-                radius: width / 2
-                anchors.left: parent.left
-                anchors.leftMargin: Style.space(6)
-                anchors.verticalCenter: parent.verticalCenter
-                color: row.reachable ? Color.accent : (row.modelData.status === "in call" ? root.bar.urgent : "transparent")
-                border.width: row.reachable || row.modelData.status === "in call" ? 0 : 1
-                border.color: Qt.darker(root.bar.foreground, 1.6)
-              }
-
-              Column {
-                id: labels
-                anchors.left: presenceDot.right
-                anchors.leftMargin: Style.space(8)
-                anchors.right: parent.right
-                anchors.rightMargin: Style.space(8)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.space(1)
-
-                Text {
-                  width: parent.width
-                  textFormat: Text.PlainText
-                  text: (row.modelData.favorite ? "★ " : "") + row.modelData.name
-                  color: root.bar.foreground
-                  font.family: root.bar.fontFamily
-                  font.pixelSize: Style.font.body
-                  opacity: row.reachable ? 1.0 : 0.6
-                  elide: Text.ElideRight
-                }
-
-                Text {
-                  width: parent.width
-                  textFormat: Text.PlainText
-                  text: row.modelData.status
-                  color: Qt.darker(root.bar.foreground, 1.4)
-                  font.family: root.bar.fontFamily
-                  font.pixelSize: Style.font.caption
-                  elide: Text.ElideRight
-                }
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: row.reachable ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onEntered: { root.cursorActive = true; root.cursorIndex = row.index }
-                onClicked: if (row.reachable) root.callContact(row.modelData)
-              }
-            }
-          }
+        SettingsTab {
+          id: settingsTab
+          t: root
+          width: parent.width
+          visible: root.daemonRunning && root.tab === "settings"
         }
 
         Text {
           visible: root.daemonRunning
           width: parent.width
+          wrapMode: Text.WordWrap
           textFormat: Text.PlainText
-          text: root.signedOut ? "l sign in" : root.inCall ? "m mute · s share · c copy link · e end" : "n new call · j join link · ↵ call contact"
+          text: {
+            if (root.signedOut) return "l sign in"
+            var tabs = "1–4 tabs · "
+            if (root.tab === "people") return tabs + "j/k move · ↵ call · f favorite"
+            if (root.tab === "rooms") return tabs + "j/k move · ↵ join · f favorite"
+            if (root.tab === "settings") return tabs.slice(0, -3)
+            if (root.ringing) return tabs + "a accept"
+            if (root.inCall) return tabs + "m mute · s share · w webcam · h hand · c copy link · e leave"
+            return tabs + "n new call · j join link"
+          }
+          horizontalAlignment: Text.AlignRight
           color: Qt.darker(root.bar.foreground, 1.6)
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.caption
-          horizontalAlignment: Text.AlignRight
         }
       }
     }

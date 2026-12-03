@@ -26,8 +26,11 @@ Column {
       t.setFavorite("contacts", c.email || c.name, !c.favorite)
     }
   }
+  // Someone in a call is joined; anyone else is called, or added to the
+  // call you are in.
   function callContact(c) {
-    if (t.inCall) t.addParticipant(c.email || c.name)
+    if (c.status === "in call") t.join(c.email || c.name)
+    else if (t.inCall) t.addParticipant(c.email || c.name)
     else t.callPerson(c.email || c.name, c.name)
   }
 
@@ -66,6 +69,7 @@ Column {
         required property int index
         readonly property bool current: tab.cursor === index || rowMouse.containsMouse
         readonly property bool reachable: modelData.status === "available" || modelData.status === "idle"
+          || modelData.status === "in call"
 
         width: list.width
         implicitHeight: labels.implicitHeight + Style.space(10)

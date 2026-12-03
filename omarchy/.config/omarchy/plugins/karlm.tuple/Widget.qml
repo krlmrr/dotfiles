@@ -439,9 +439,17 @@ Panel {
     if (!clipboardProc.running) clipboardProc.running = true
   }
 
+  // Waits for the answer: `tuple call start` exits 0 once they connect and
+  // 2 when the call ends first (declined, busy, cancelled or unanswered).
   function callPerson(target, name) {
-    detached(["call", "start", target])
-    say("Calling " + (name || target) + "…")
+    if (outgoingProc.running) {
+      say("Already calling " + outgoingProc.callee)
+      return
+    }
+    outgoingProc.callee = name || target
+    outgoingProc.command = ["tuple", "call", "start", target]
+    outgoingProc.running = true
+    say("Calling " + outgoingProc.callee + "…")
   }
 
   function accept() {
@@ -619,6 +627,20 @@ Panel {
 
   Process {
     id: notifyProc
+  }
+
+  Process {
+    id: outgoingProc
+    property string callee: ""
+    stderr: StdioCollector { id: outgoingErr }
+    onExited: function(exitCode) {
+      if (exitCode === 2) {
+        root.playSound("phone-outgoing-busy")
+        root.say(callee + " didn't answer")
+      } else if (exitCode !== 0) {
+        root.say(String(outgoingErr.text || "").trim().split("\n").pop() || "Couldn't call " + callee)
+      }
+    }
   }
 
   Process {

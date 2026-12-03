@@ -872,48 +872,6 @@ Panel {
           onClicked: root.signIn()
         }
 
-        Rectangle {
-          visible: root.updateAvailable || root.restartNeeded
-          width: parent.width
-          implicitHeight: updateRow.implicitHeight + Style.space(16)
-          radius: Style.cornerRadius > 0 ? Style.space(8) : 0
-          color: Style.selectedFillFor(root.bar.foreground, Color.accent)
-
-          Row {
-            id: updateRow
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: Style.space(10)
-            spacing: Style.space(10)
-
-            Text {
-              width: parent.width - updateButton.width - parent.spacing
-              anchors.verticalCenter: parent.verticalCenter
-              textFormat: Text.PlainText
-              wrapMode: Text.WordWrap
-              text: root.updateAvailable
-                ? "Tuple " + root.latestVersion + " is out (you have " + root.installedVersion + ")"
-                : "Tuple " + root.installedVersion + " is installed; restart to use it"
-              color: root.bar.foreground
-              font.family: root.bar.fontFamily
-              font.pixelSize: Style.font.bodySmall
-            }
-
-            Button {
-              id: updateButton
-              anchors.verticalCenter: parent.verticalCenter
-              text: root.updating ? "Updating…" : (root.updateAvailable ? "Update" : "Restart")
-              enabled: !root.updating
-              fontSize: Style.font.bodySmall
-              foreground: root.bar.foreground
-              fontFamily: root.bar.fontFamily
-              bordered: true
-              onClicked: root.updateAvailable ? root.updateTuple() : root.restartDaemon()
-            }
-          }
-        }
-
         ButtonGroup {
           visible: root.daemonRunning && !root.signedOut
           width: parent.width
@@ -952,6 +910,40 @@ Panel {
           t: root
           width: parent.width
           visible: root.daemonRunning && root.tab === "settings"
+        }
+
+        Item {
+          visible: root.updateAvailable || root.restartNeeded
+          width: parent.width
+          implicitHeight: Math.max(updateText.implicitHeight, updateButton.implicitHeight)
+
+          Text {
+            id: updateText
+            anchors.left: parent.left
+            anchors.right: updateButton.left
+            anchors.rightMargin: Style.space(8)
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            text: root.updateAvailable
+              ? "Tuple " + root.latestVersion + " is available"
+              : "Restart to use Tuple " + root.installedVersion
+            color: Qt.darker(root.bar.foreground, 1.4)
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.caption
+          }
+
+          Button {
+            id: updateButton
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.updating ? "Updating…" : (root.updateAvailable ? "Update" : "Restart")
+            enabled: !root.updating
+            fontSize: Style.font.caption
+            foreground: root.bar.foreground
+            fontFamily: root.bar.fontFamily
+            onClicked: root.updateAvailable ? root.updateTuple() : root.restartDaemon()
+          }
         }
 
         Text {

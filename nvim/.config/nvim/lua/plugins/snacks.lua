@@ -18,6 +18,9 @@ return {
 		-- while keeping the editor background (no dimming).
 		zen = {
 			toggles = { dim = false },
+			-- Keep lualine visible: its mode is the only cue that an operator
+			-- like y is waiting for a motion.
+			show = { statusline = true },
 			win = {
 				width = 100,
 				backdrop = { transparent = false, blend = 99, win = { wo = { winhighlight = "Normal:Normal" } } },

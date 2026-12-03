@@ -56,6 +56,9 @@
           "id": "omarchy.tray"
         },
         {
+          "id": "karlm.tuple"
+        },
+        {
           "id": "omarchy.tailscale"
         },
         {
@@ -81,9 +84,6 @@
         }
       ],
       "tray": [
-        {
-          "id": "karlm.tuple"
-        },
         {
           "id": "superwhisper.panel"
         }

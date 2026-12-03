@@ -138,7 +138,8 @@ Column {
           spacing: Style.space(2)
 
           Button {
-            text: row.modelData.favorite ? "★" : "☆"
+            // Material Design star / star-outline, one glyph pair from one font.
+            text: String.fromCodePoint(row.modelData.favorite ? 0xF04CE : 0xF04D2)
             tooltipText: row.modelData.favorite ? "Unfavorite" : "Favorite"
             fontSize: Style.font.body
             foreground: tab.t.bar.foreground
@@ -147,7 +148,9 @@ Column {
           }
 
           Button {
-            visible: row.current || tab.armedRemove === row.modelData.id
+            // Hidden but still in the row, so the star never moves.
+            opacity: row.current || tab.armedRemove === row.modelData.id ? 1 : 0
+            enabled: opacity > 0
             text: tab.armedRemove === row.modelData.id ? "Remove?" : "✕"
             tooltipText: "Remove contact"
             fontSize: Style.font.caption

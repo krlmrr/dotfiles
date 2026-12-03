@@ -141,7 +141,7 @@ Column {
           }
 
           Button {
-            text: row.modelData.favorited ? "★" : "☆"
+            text: String.fromCodePoint(row.modelData.favorited ? 0xF04CE : 0xF04D2)
             tooltipText: row.modelData.favorited ? "Unfavorite" : "Favorite"
             fontSize: Style.font.body
             foreground: tab.t.bar.foreground

@@ -29,6 +29,9 @@ Panel {
   readonly property bool updateAvailable: latestVersion !== "" && installedVersion !== ""
     && latestVersion !== installedVersion
   property string contactsStamp: ""
+  // From `tuple call start` until it returns: the daemon may already count
+  // a call that is ringing out as in_call.
+  readonly property bool calling: outgoingProc.running
 
   // The call timer counts from the call's own start, so it stays right
   // across a shell restart or when joining a call already under way. Until
@@ -54,7 +57,7 @@ Panel {
   // A ringing call shows up as a call that is not yet active. The exact shape
   // is unconfirmed on Linux, so both spellings are accepted; logCall() keeps
   // what the daemon really sends.
-  readonly property bool ringing: call !== null
+  readonly property bool ringing: call !== null && callDirection !== "outgoing" && !calling
     && (callState === "ringing" || callState === "incoming"
         || (callDirection === "incoming" && !inCallFlag && callState !== "active"))
   readonly property bool inCall: inCallFlag && !ringing
@@ -119,6 +122,7 @@ Panel {
     if (!daemonRunning) return "Offline"
     if (signedOut) return "Signed out"
     if (ringing) return callerName + " is calling"
+    if (calling) return "Calling " + outgoingProc.callee + "…"
     if (!inCall) return "Available"
     var parts = ["In a call"]
     if (muted) parts.push("muted")
@@ -145,8 +149,28 @@ Panel {
     return list.slice(0, -1).join(", ") + " and " + list[list.length - 1]
   }
 
+  // The people already there are announced with the join, not one by one.
+  function announceJoin() {
+    var others = []
+    var known = {}
+    for (var i = 0; i < participants.length; i++) {
+      var p = participants[i]
+      if (p.isSelf) continue
+      known[p.id || p.email || p.name] = p.name
+      others.push(p.name)
+    }
+    knownParticipants = known
+    notify("You joined a Tuple call", others.length > 0 ? "With " + names(others) : "No one else is here yet", "complete")
+  }
+
+  onCallingChanged: {
+    if (calling || !inCall) return
+    joinedAt = Date.now()
+    announceJoin()
+  }
+
   onParticipantsChanged: {
-    if (!inCall) return
+    if (!inCall || calling) return
     var now = {}
     var joined = []
     for (var i = 0; i < participants.length; i++) {
@@ -170,20 +194,12 @@ Panel {
     if (inCall) {
       if (!idleHoldProc.running) idleHoldProc.running = true
       tab = "call"
-      // The people already there are announced with the join, not one by one.
-      var others = []
-      var known = {}
-      for (var i = 0; i < participants.length; i++) {
-        var p = participants[i]
-        if (p.isSelf) continue
-        known[p.id || p.email || p.name] = p.name
-        others.push(p.name)
-      }
-      knownParticipants = known
-      notify("You joined a Tuple call", others.length > 0 ? "With " + names(others) : "No one else is here yet", "complete")
+      // A call ringing out is announced once it connects (onCallingChanged).
+      if (!calling) announceJoin()
     } else {
-      // Just a sound: the end of a call needs no notification.
-      playSound("bell")
+      // Just a sound: the end of a call needs no notification. An
+      // unanswered call gets the busy tone instead.
+      if (!calling) playSound("bell")
       knownParticipants = {}
       if (holdingIdle) releaseIdle()
       localMuted = false
@@ -448,8 +464,17 @@ Panel {
     }
     outgoingProc.callee = name || target
     outgoingProc.command = ["tuple", "call", "start", target]
+    outgoingProc.cancelled = false
     outgoingProc.running = true
-    say("Calling " + outgoingProc.callee + "…")
+  }
+
+  // Hangs up a call that is still ringing out. Stopping the waiting
+  // command alone would leave it ringing on their end.
+  function cancelCall() {
+    if (!calling) return
+    outgoingProc.cancelled = true
+    outgoingProc.running = false
+    run(["call", "leave"], "Call cancelled")
   }
 
   function accept() {
@@ -632,8 +657,10 @@ Panel {
   Process {
     id: outgoingProc
     property string callee: ""
+    property bool cancelled: false
     stderr: StdioCollector { id: outgoingErr }
     onExited: function(exitCode) {
+      if (cancelled) return
       if (exitCode === 2) {
         root.playSound("phone-outgoing-busy")
         root.say(callee + " didn't answer")
@@ -663,6 +690,12 @@ Panel {
 
 
   // Rings until the call is answered or stops ringing, at most a minute.
+  Process {
+    id: ringbackProc
+    running: root.calling
+    command: ["bash", "-c", "for i in $(seq 30); do pw-play /usr/share/sounds/freedesktop/stereo/phone-outgoing-calling.oga; sleep 1; done"]
+  }
+
   Process {
     id: ringProc
     command: ["bash", "-c", "for i in $(seq 20); do pw-play /usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga; sleep 0.5; done"]
@@ -734,7 +767,7 @@ Panel {
     // The Tuple logo, except while muted or sharing in a call: those glyphs
     // show a state worth seeing at a glance.
     iconComponent: root.showLogo ? logoIcon : null
-    active: root.inCall || root.ringing
+    active: root.inCall || root.ringing || root.calling
     tooltipText: "Tuple: " + root.statusText
     onPressed: function(b) {
       if (b === Qt.RightButton && root.inCall) root.toggleMute()
@@ -742,7 +775,7 @@ Panel {
     }
 
     SequentialAnimation on opacity {
-      running: root.ringing
+      running: root.ringing || root.calling
       loops: Animation.Infinite
       onRunningChanged: if (!running) button.opacity = 1
       NumberAnimation { to: 0.35; duration: Style.duration(500); easing.type: Easing.OutCubic }
@@ -796,6 +829,9 @@ Panel {
         if (root.tab === "rooms") { roomsTab.key(k); return }
         if (root.tab !== "call") return
         if (root.ringing && k === "a") root.accept()
+        else if (root.calling) {
+          if (k === "e") root.cancelCall()
+        }
         else if (!root.inCall) {
           if (k === "n") root.newCall()
           if (k === "j") root.joinFromClipboard()
@@ -845,7 +881,7 @@ Panel {
           // During a call: how long it has run, and Leave, always here.
           Row {
             id: callTimer
-            visible: root.inCall
+            visible: root.inCall || root.calling
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: Style.space(10)
@@ -864,13 +900,13 @@ Panel {
 
             Button {
               anchors.verticalCenter: parent.verticalCenter
-              text: "Leave"
-              tooltipText: "Leave the call (e)"
+              text: root.calling ? "Cancel" : "Leave"
+              tooltipText: root.calling ? "Stop calling (e)" : "Leave the call (e)"
               fontSize: Style.font.bodySmall
               foreground: root.bar.urgent
               fontFamily: root.bar.fontFamily
               bordered: true
-              onClicked: root.leave()
+              onClicked: root.calling ? root.cancelCall() : root.leave()
             }
           }
 

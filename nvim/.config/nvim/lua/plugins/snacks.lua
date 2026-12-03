@@ -13,11 +13,15 @@ return {
 			layout = { layout = { backdrop = false } },
 		},
 		-- Markdown opens in zen (see autocmds.lua): a centred column instead of
-		-- lines running the width of the display. No dim or backdrop, so the
-		-- surround keeps the editor background.
+		-- lines running the width of the display. The backdrop is an opaque
+		-- window painted with Normal, hiding the full-width window underneath
+		-- while keeping the editor background (no dimming).
 		zen = {
 			toggles = { dim = false },
-			win = { width = 100, backdrop = false },
+			win = {
+				width = 100,
+				backdrop = { transparent = false, blend = 99, win = { wo = { winhighlight = "Normal:Normal" } } },
+			},
 		},
 	},
 	keys = {

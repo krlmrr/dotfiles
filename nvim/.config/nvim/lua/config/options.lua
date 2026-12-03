@@ -11,6 +11,9 @@ vim.o.numberwidth = 1
 function _G.StatusColumn()
 	local lnum = vim.v.lnum
 	local relnum = vim.v.relnum
+	if vim.v.virtnum ~= 0 then
+		return "" -- wrapped continuation (or virtual) line: number only the first
+	end
 	if relnum == 0 then
 		return "%#CursorLineNr#" .. lnum .. "%*   "
 	else

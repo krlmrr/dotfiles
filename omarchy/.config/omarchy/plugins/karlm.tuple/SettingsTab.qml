@@ -87,7 +87,7 @@ Column {
       var lines = []
       if (tab.t.user.email) lines.push("Signed in as " + tab.t.user.email)
       if (tab.t.appVersion) lines.push("Tuple " + tab.t.appVersion
-        + (tab.t.updateVersion ? " · " + tab.t.updateVersion + " available, run dot update" : ""))
+        + (tab.t.latestVersion === tab.t.appVersion ? " · up to date" : ""))
       return lines.join("\n")
     }
     color: Qt.darker(tab.t.bar.foreground, 1.4)

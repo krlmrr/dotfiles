@@ -22,7 +22,16 @@ Panel {
   property var call: null
   property bool inCallFlag: false
   property string appVersion: ""
-  property string updateVersion: ""
+  // Checked against Tuple's release server each time the panel opens: the
+  // daemon's own available_update_version stays null on Linux.
+  property string latestVersion: ""
+  property string installedVersion: ""
+  property bool updating: false
+  readonly property bool updateAvailable: latestVersion !== "" && installedVersion !== ""
+    && latestVersion !== installedVersion
+  // The binary on disk is newer than the daemon that is running.
+  readonly property bool restartNeeded: !updateAvailable && daemonRunning && appVersion !== ""
+    && installedVersion !== "" && appVersion !== installedVersion
   property string contactsStamp: ""
 
   readonly property string callState: call ? String(call.state || "") : ""
@@ -185,6 +194,16 @@ Panel {
     if (!opened) return
     refreshLists()
     if (!audioProc.running) audioProc.running = true
+    if (!updateCheckProc.running && !updating) updateCheckProc.running = true
+  }
+
+  // Installs the newest Tuple with tuple-update, then restarts the daemon
+  // onto it unless that would drop a call.
+  function updateTuple() {
+    if (updating) return
+    updating = true
+    say("Updating Tuple…")
+    updateProc.running = true
   }
 
   implicitWidth: button.implicitWidth
@@ -243,7 +262,6 @@ Panel {
     inCallFlag = !!s.in_call
     logCall(call)
     appVersion = String(s.app_version || "")
-    updateVersion = s.available_update_version ? String(s.available_update_version) : ""
     var stamp = JSON.stringify([s.contacts, s.rooms, s.invites])
     if (stamp !== contactsStamp) {
       contactsStamp = stamp
@@ -591,6 +609,44 @@ Panel {
     id: notifyProc
   }
 
+  Process {
+    id: updateCheckProc
+    command: ["bash", "-c",
+      "case $(uname -m) in aarch64|arm64) arch=arm64 ;; *) arch=x86_64 ;; esac; " +
+      "latest=$(curl -fsSL --max-time 5 -H 'Accept: application/tuple.app; version=1' " +
+      "\"https://production.tuple.app/latest_version/linux?arch=$arch\" | jq -r '.version // empty'); " +
+      "installed=$(\"$HOME/.local/bin/tuple\" --version 2>/dev/null | grep -o -m1 'v[0-9_]*\\.[0-9]*'); " +
+      "printf '%s\\t%s\\n' \"$latest\" \"$installed\""]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var f = String(text || "").replace(/\n+$/, "").split("\t")
+        // An offline check keeps the last answer rather than hiding it.
+        if (/^v[0-9_]+\.[0-9]+$/.test(f[0] || "")) root.latestVersion = f[0]
+        if (/^v[0-9_]+\.[0-9]+$/.test(f[1] || "")) root.installedVersion = f[1]
+      }
+    }
+  }
+
+  Process {
+    id: updateProc
+    command: ["bash", "-c", "\"$HOME/.local/bin/tuple-update\""]
+    stderr: StdioCollector { id: updateErr }
+    onExited: function(exitCode) {
+      root.updating = false
+      if (exitCode !== 0) {
+        root.say(String(updateErr.text || "").trim().split("\n").pop() || "Update failed")
+        return
+      }
+      if (root.inCall || root.ringing) {
+        root.say("Updated. Restart Tuple after the call")
+      } else {
+        root.restartDaemon()
+        root.say("Updated, restarting Tuple…")
+      }
+      updateCheckProc.running = true
+    }
+  }
+
   // Rings until the call is answered or stops ringing, at most a minute.
   Process {
     id: ringProc
@@ -814,6 +870,48 @@ Panel {
           fontFamily: root.bar.fontFamily
           bordered: true
           onClicked: root.signIn()
+        }
+
+        Rectangle {
+          visible: root.updateAvailable || root.restartNeeded
+          width: parent.width
+          implicitHeight: updateRow.implicitHeight + Style.space(16)
+          radius: Style.cornerRadius > 0 ? Style.space(8) : 0
+          color: Style.selectedFillFor(root.bar.foreground, Color.accent)
+
+          Row {
+            id: updateRow
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: Style.space(10)
+            spacing: Style.space(10)
+
+            Text {
+              width: parent.width - updateButton.width - parent.spacing
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              wrapMode: Text.WordWrap
+              text: root.updateAvailable
+                ? "Tuple " + root.latestVersion + " is out (you have " + root.installedVersion + ")"
+                : "Tuple " + root.installedVersion + " is installed; restart to use it"
+              color: root.bar.foreground
+              font.family: root.bar.fontFamily
+              font.pixelSize: Style.font.bodySmall
+            }
+
+            Button {
+              id: updateButton
+              anchors.verticalCenter: parent.verticalCenter
+              text: root.updating ? "Updating…" : (root.updateAvailable ? "Update" : "Restart")
+              enabled: !root.updating
+              fontSize: Style.font.bodySmall
+              foreground: root.bar.foreground
+              fontFamily: root.bar.fontFamily
+              bordered: true
+              onClicked: root.updateAvailable ? root.updateTuple() : root.restartDaemon()
+            }
+          }
         }
 
         ButtonGroup {

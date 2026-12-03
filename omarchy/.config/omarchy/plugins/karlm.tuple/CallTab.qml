@@ -326,14 +326,6 @@ Column {
       onClicked: tab.t.copyCallUrl()
     }
 
-    Button {
-      text: "Leave call"
-      fontSize: Style.font.bodySmall
-      foreground: tab.t.bar.urgent
-      fontFamily: tab.t.bar.fontFamily
-      bordered: true
-      onClicked: tab.t.leave()
-    }
   }
 
   // --- Devices ------------------------------------------------------------------

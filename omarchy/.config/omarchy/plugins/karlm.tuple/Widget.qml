@@ -819,18 +819,36 @@ Panel {
             font.pixelSize: Style.font.display
           }
 
-          Text {
+          // During a call: how long it has run, and Leave, always here.
+          Row {
             id: callTimer
-            visible: root.callDuration !== ""
+            visible: root.inCall
             anchors.right: parent.right
-            anchors.top: parent.top
-            textFormat: Text.PlainText
-            text: root.callDuration
-            color: root.bar.foreground
-            font.family: root.bar.fontFamily
-            font.pixelSize: Style.font.title
-            font.bold: true
-            font.features: { "tnum": 1 }
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Style.space(10)
+
+            Text {
+              visible: root.callDuration !== ""
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: root.callDuration
+              color: root.bar.foreground
+              font.family: root.bar.fontFamily
+              font.pixelSize: Style.font.title
+              font.bold: true
+              font.features: { "tnum": 1 }
+            }
+
+            Button {
+              anchors.verticalCenter: parent.verticalCenter
+              text: "Leave"
+              tooltipText: "Leave the call (e)"
+              fontSize: Style.font.bodySmall
+              foreground: root.bar.urgent
+              fontFamily: root.bar.fontFamily
+              bordered: true
+              onClicked: root.leave()
+            }
           }
 
           Column {

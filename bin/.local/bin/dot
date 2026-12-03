@@ -258,6 +258,9 @@ echo "Done."
 # Update cover it too. One failure must not stop the rest, so each step
 # reports and the function carries on.
 update_extras() {
+    # By full path: a bare `flock` is util-linux's file-locking tool unless
+    # Flock's shims come first on PATH, which they do not in a hook.
+    FLOCK="$HOME/.local/share/flock/bin/flock"
     failed=()
     step() {
         echo -e "\n\033[32m$1\033[0m"
@@ -265,10 +268,32 @@ update_extras() {
         "$@" || failed+=("$*")
     }
 
+    # Flock itself comes from the AUR (flockphp-bin) and updates with the
+    # system, and it keeps the Laravel CLI current on its own. The runtimes and
+    # services it downloads are its own business: installing an installed PHP
+    # line or Node major again brings the newest release of it, and services
+    # update in place, keeping their data. Built-in services (Caddy, DNS, mail)
+    # carry no version and ship with Flock.
+    update_flock() {
+        rc=0
+        for php in $("$FLOCK" php list | grep -oE '[0-9]+\.[0-9]+'); do
+            "$FLOCK" php install "$php" || rc=1
+        done
+        for node in $("$FLOCK" node list | grep -oE '^[0-9]+' | sort -u); do
+            "$FLOCK" node install "$node" || rc=1
+        done
+        for service in $("$FLOCK" services --json \
+            | jq -r '.[] | select(.installed and .version != "") | .id'); do
+            "$FLOCK" services update "$service" || rc=1
+        done
+        return $rc
+    }
+
     command -v rustup >/dev/null 2>&1 && step "Update Rust toolchains" rustup update
     [ -x "$HOME/.local/bin/tuple-update" ] && step "Update Tuple" "$HOME/.local/bin/tuple-update"
     command -v omarchy-plugin-update >/dev/null 2>&1 && step "Update Omarchy plugins" omarchy-plugin-update --yes
     command -v herdr >/dev/null 2>&1 && step "Update herdr plugins" herdr plugin update --yes
+    [ -x "$FLOCK" ] && step "Update Flock's PHP, Node.js and services" update_flock
 
     if [ ${#failed[@]} -gt 0 ]; then
         echo -e "\n\033[33mThese updates failed:\033[0m"

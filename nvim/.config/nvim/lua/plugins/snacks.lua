@@ -12,8 +12,22 @@ return {
 			exclude = { ".DS_Store" },
 			layout = { layout = { backdrop = false } },
 		},
+		-- Markdown opens in zen (see autocmds.lua): a centred column instead of
+		-- lines running the width of the display. No dim or backdrop, so the
+		-- surround keeps the editor background.
+		zen = {
+			toggles = { dim = false },
+			win = { width = 100, backdrop = false },
+		},
 	},
 	keys = {
+		{
+			"<leader>z",
+			function()
+				Snacks.zen()
+			end,
+			desc = "Toggle [Z]en",
+		},
 		{
 			"<leader>ff",
 			function()

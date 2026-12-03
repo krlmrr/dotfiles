@@ -182,7 +182,8 @@ Panel {
       knownParticipants = known
       notify("You joined a Tuple call", others.length > 0 ? "With " + names(others) : "No one else is here yet", "complete")
     } else {
-      notify("Tuple call ended", "", "phone-outgoing-busy")
+      // Just a sound: the end of a call needs no notification.
+      playSound("bell")
       knownParticipants = {}
       if (holdingIdle) releaseIdle()
       localMuted = false

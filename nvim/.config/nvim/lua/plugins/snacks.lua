@@ -12,29 +12,8 @@ return {
 			exclude = { ".DS_Store" },
 			layout = { layout = { backdrop = false } },
 		},
-		-- Markdown opens in zen (see autocmds.lua): a centred column instead of
-		-- lines running the width of the display. The backdrop is an opaque
-		-- window painted with Normal, hiding the full-width window underneath
-		-- while keeping the editor background (no dimming).
-		zen = {
-			toggles = { dim = false },
-			-- Keep lualine visible: its mode is the only cue that an operator
-			-- like y is waiting for a motion.
-			show = { statusline = true },
-			win = {
-				width = 100,
-				backdrop = { transparent = false, blend = 99, win = { wo = { winhighlight = "Normal:Normal" } } },
-			},
-		},
 	},
 	keys = {
-		{
-			"<leader>z",
-			function()
-				Snacks.zen()
-			end,
-			desc = "Toggle [Z]en",
-		},
 		{
 			"<leader>ff",
 			function()

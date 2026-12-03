@@ -137,38 +137,3 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 		require("config.function-spacing").apply(args.buf)
 	end,
 })
-
--- Read markdown in a centred 100-column zen window, so wrapped prose does not
--- run the width of the display. Skips floats (LSP hover, the zen window itself)
--- and special buffers, which also use the markdown filetype.
-vim.api.nvim_create_autocmd("BufWinEnter", {
-	callback = function(args)
-		if vim.bo[args.buf].filetype ~= "markdown" or vim.bo[args.buf].buftype ~= "" then
-			return
-		end
-		local win = vim.api.nvim_get_current_win()
-		if vim.api.nvim_win_get_config(win).relative ~= "" then
-			return
-		end
-		vim.schedule(function()
-			if vim.api.nvim_win_is_valid(win) and vim.api.nvim_get_current_win() == win then
-				Snacks.zen()
-			end
-		end)
-	end,
-})
-
--- :q in the zen window quits the editor window underneath it too, so one :q
--- closes the file like anywhere else. Toggling zen off does not fire QuitPre.
-vim.api.nvim_create_autocmd("QuitPre", {
-	callback = function()
-		local win = vim.api.nvim_get_current_win()
-		if not vim.w[win].snacks_main or vim.api.nvim_win_get_config(win).relative == "" then
-			return
-		end
-		local bang = vim.fn.histget("cmd", -1):match("^%s*%a+!") ~= nil
-		vim.schedule(function()
-			pcall(vim.cmd, bang and "quit!" or "quit")
-		end)
-	end,
-})

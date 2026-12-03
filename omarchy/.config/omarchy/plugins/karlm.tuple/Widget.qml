@@ -106,8 +106,14 @@ Panel {
   // Who was on the call at the last state, by id, to tell joins from leaves.
   property var knownParticipants: ({})
 
-  function notify(title, body) {
+  function notify(title, body, sound) {
     Quickshell.execDetached(["notify-send", "-a", "Tuple", "-i", "tuple", "-t", "5000", title, body || ""])
+    if (sound) playSound(sound)
+  }
+
+  // From the freedesktop sound theme, played on the default output.
+  function playSound(name) {
+    Quickshell.execDetached(["pw-play", "/usr/share/sounds/freedesktop/stereo/" + name + ".oga"])
   }
 
   function names(list) {
@@ -130,8 +136,8 @@ Panel {
     for (var k in knownParticipants)
       if (now[k] === undefined) left.push(knownParticipants[k])
     knownParticipants = now
-    if (joined.length > 0) notify(names(joined) + " joined the call")
-    if (left.length > 0) notify(names(left) + " left the call")
+    if (joined.length > 0) notify(names(joined) + " joined the call", "", "device-added")
+    if (left.length > 0) notify(names(left) + " left the call", "", "device-removed")
   }
 
   onInCallChanged: {
@@ -148,9 +154,9 @@ Panel {
         others.push(p.name)
       }
       knownParticipants = known
-      notify("You joined a Tuple call", others.length > 0 ? "With " + names(others) : "No one else is here yet")
+      notify("You joined a Tuple call", others.length > 0 ? "With " + names(others) : "No one else is here yet", "complete")
     } else {
-      notify("Tuple call ended")
+      notify("Tuple call ended", "", "phone-outgoing-busy")
       knownParticipants = {}
       if (holdingIdle) releaseIdle()
       localMuted = false
@@ -168,8 +174,10 @@ Panel {
         "a=$(notify-send -a Tuple -i tuple -u critical -A accept=Accept -w 'Tuple call' \"$1 is calling you\"); " +
         "[ \"$a\" = accept ] && tuple call accept ${2:+--call \"$2\"}", "_", callerName, callId]
       notifyProc.running = true
-    } else if (!ringing && notifyProc.running) {
-      notifyProc.running = false
+      ringProc.running = true
+    } else if (!ringing) {
+      if (notifyProc.running) notifyProc.running = false
+      ringProc.running = false
     }
   }
 
@@ -581,6 +589,12 @@ Panel {
 
   Process {
     id: notifyProc
+  }
+
+  // Rings until the call is answered or stops ringing, at most a minute.
+  Process {
+    id: ringProc
+    command: ["bash", "-c", "for i in $(seq 20); do pw-play /usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga; sleep 0.5; done"]
   }
 
   Process {

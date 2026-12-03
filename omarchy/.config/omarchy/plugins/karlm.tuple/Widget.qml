@@ -26,12 +26,8 @@ Panel {
   // daemon's own available_update_version stays null on Linux.
   property string latestVersion: ""
   property string installedVersion: ""
-  property bool updating: false
   readonly property bool updateAvailable: latestVersion !== "" && installedVersion !== ""
     && latestVersion !== installedVersion
-  // The binary on disk is newer than the daemon that is running.
-  readonly property bool restartNeeded: !updateAvailable && daemonRunning && appVersion !== ""
-    && installedVersion !== "" && appVersion !== installedVersion
   property string contactsStamp: ""
 
   readonly property string callState: call ? String(call.state || "") : ""
@@ -194,17 +190,9 @@ Panel {
     if (!opened) return
     refreshLists()
     if (!audioProc.running) audioProc.running = true
-    if (!updateCheckProc.running && !updating) updateCheckProc.running = true
+    if (!updateCheckProc.running) updateCheckProc.running = true
   }
 
-  // Installs the newest Tuple with tuple-update, then restarts the daemon
-  // onto it unless that would drop a call.
-  function updateTuple() {
-    if (updating) return
-    updating = true
-    say("Updating Tuple…")
-    updateProc.running = true
-  }
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
@@ -338,12 +326,14 @@ Panel {
         favorite: !!c.favorited
       })
     }
-    var rank = { "available": 0, "idle": 1, "in call": 2 }
+    // By state first (online, in a call, idle, offline), then favorites
+    // first within a state, then by name.
+    var rank = { "available": 0, "in call": 1, "idle": 2 }
     list.sort(function(a, b) {
-      if (a.favorite !== b.favorite) return a.favorite ? -1 : 1
       var ra = rank[a.status] !== undefined ? rank[a.status] : 3
       var rb = rank[b.status] !== undefined ? rank[b.status] : 3
       if (ra !== rb) return ra - rb
+      if (a.favorite !== b.favorite) return a.favorite ? -1 : 1
       return a.name.localeCompare(b.name)
     })
     return list
@@ -627,25 +617,6 @@ Panel {
     }
   }
 
-  Process {
-    id: updateProc
-    command: ["bash", "-c", "\"$HOME/.local/bin/tuple-update\""]
-    stderr: StdioCollector { id: updateErr }
-    onExited: function(exitCode) {
-      root.updating = false
-      if (exitCode !== 0) {
-        root.say(String(updateErr.text || "").trim().split("\n").pop() || "Update failed")
-        return
-      }
-      if (root.inCall || root.ringing) {
-        root.say("Updated. Restart Tuple after the call")
-      } else {
-        root.restartDaemon()
-        root.say("Updated, restarting Tuple…")
-      }
-      updateCheckProc.running = true
-    }
-  }
 
   // Rings until the call is answered or stops ringing, at most a minute.
   Process {
@@ -912,40 +883,6 @@ Panel {
           visible: root.daemonRunning && root.tab === "settings"
         }
 
-        Item {
-          visible: root.updateAvailable || root.restartNeeded
-          width: parent.width
-          implicitHeight: Math.max(updateText.implicitHeight, updateButton.implicitHeight)
-
-          Text {
-            id: updateText
-            anchors.left: parent.left
-            anchors.right: updateButton.left
-            anchors.rightMargin: Style.space(8)
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            text: root.updateAvailable
-              ? "Tuple " + root.latestVersion + " is available"
-              : "Restart to use Tuple " + root.installedVersion
-            color: Qt.darker(root.bar.foreground, 1.4)
-            font.family: root.bar.fontFamily
-            font.pixelSize: Style.font.caption
-          }
-
-          Button {
-            id: updateButton
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.updating ? "Updating…" : (root.updateAvailable ? "Update" : "Restart")
-            enabled: !root.updating
-            fontSize: Style.font.caption
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            onClicked: root.updateAvailable ? root.updateTuple() : root.restartDaemon()
-          }
-        }
-
         Text {
           visible: root.daemonRunning
           width: parent.width
@@ -965,6 +902,18 @@ Panel {
           color: Qt.darker(root.bar.foreground, 1.6)
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.caption
+
+          // On the hints' line, at the other end.
+          Text {
+            visible: root.updateAvailable
+            anchors.left: parent.left
+            anchors.top: parent.top
+            textFormat: Text.PlainText
+            text: "Update available"
+            color: Qt.darker(root.bar.foreground, 1.4)
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.caption
+          }
         }
       }
     }

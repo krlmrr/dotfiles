@@ -29,7 +29,8 @@ Panel {
   property bool cursorActive: false
   property int cursorIndex: 0
 
-  readonly property string barIcon: !inCall ? phoneIcon : (sharing ? sharingIcon : (muted ? mutedIcon : phoneIcon))
+  readonly property bool showLogo: !inCall || (!muted && !sharing)
+  readonly property string barIcon:!inCall ? phoneIcon : (sharing ? sharingIcon : (muted ? mutedIcon : phoneIcon))
   readonly property string statusText: {
     if (!daemonRunning) return "Offline"
     if (signedOut) return "Signed out"
@@ -310,11 +311,26 @@ Panel {
     onTriggered: root.notice = ""
   }
 
+  Component {
+    id: logoIcon
+    Item {
+      TupleLogo {
+        x: (parent.width - width) / 2
+        y: (parent.height - height) / 2
+        iconSize: button.iconSize
+        color: button.active && button.useActiveColor ? button.activeColor : button.foreground
+      }
+    }
+  }
+
   BarIconButton {
     id: button
     anchors.fill: parent
     bar: root.bar
     text: root.barIcon
+    // The Tuple logo, except while muted or sharing in a call: those glyphs
+    // show a state worth seeing at a glance.
+    iconComponent: root.showLogo ? logoIcon : null
     active: root.inCall
     tooltipText: "Tuple: " + root.statusText
     onPressed: function(b) {
@@ -376,8 +392,18 @@ Panel {
           width: parent.width
           implicitHeight: Math.max(heroIcon.implicitHeight, heroLabels.implicitHeight)
 
+          TupleLogo {
+            visible: root.showLogo
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            iconSize: Style.font.display
+            color: root.bar.foreground
+            opacity: root.daemonRunning ? 1.0 : 0.5
+          }
+
           Text {
             id: heroIcon
+            visible: !root.showLogo
             textFormat: Text.PlainText
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter

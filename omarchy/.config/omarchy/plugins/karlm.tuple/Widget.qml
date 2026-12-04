@@ -29,6 +29,9 @@ Panel {
   readonly property bool updateAvailable: latestVersion !== "" && installedVersion !== ""
     && latestVersion !== installedVersion
   property string contactsStamp: ""
+  // False until the first state arrives: a call already under way when the
+  // shell starts is not announced as a fresh join.
+  property bool stateLoaded: false
   // From `tuple call start` until it returns: the daemon may already count
   // a call that is ringing out as in_call.
   readonly property bool calling: outgoingProc.running
@@ -202,11 +205,11 @@ Panel {
       if (!idleHoldProc.running) idleHoldProc.running = true
       tab = "call"
       // A call ringing out is announced once it connects (onCallingChanged).
-      if (!calling) announceJoin()
+      if (!calling && stateLoaded) announceJoin()
     } else {
       // Just a sound: the end of a call needs no notification. An
       // unanswered call gets the busy tone instead.
-      if (!calling) playSound("bell")
+      if (!calling && stateLoaded) playSound("bell")
       knownParticipants = {}
       if (holdingIdle) releaseIdle()
       localMuted = false
@@ -294,6 +297,18 @@ Panel {
     call = s.call || null
     inCallFlag = !!s.in_call
     logCall(call)
+    // The room the call is in, for Copy link.
+    if (call && call.active_room_slug) callUrl = "https://tuple.app/c/" + call.active_room_slug
+    if (!stateLoaded) {
+      stateLoaded = true
+      // Baseline who is here, so the next state only reports changes.
+      if (inCall) {
+        var known = {}
+        for (var i = 0; i < participants.length; i++)
+          if (!participants[i].isSelf) known[participants[i].id || participants[i].email || participants[i].name] = participants[i].name
+        knownParticipants = known
+      }
+    }
     appVersion = String(s.app_version || "")
     var stamp = JSON.stringify([s.contacts, s.rooms, s.invites])
     if (stamp !== contactsStamp) {

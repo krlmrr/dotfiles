@@ -264,20 +264,21 @@ Column {
     }
   }
 
+  // Reactions land on the shared screen: none while nothing is shared.
   PanelSectionHeader {
-    visible: tab.t.inCall
+    visible: tab.t.inCall && tab.t.anyoneSharing
     text: "React"
     foreground: tab.t.bar.foreground
     fontFamily: tab.t.bar.fontFamily
   }
 
   Flow {
-    visible: tab.t.inCall
+    visible: tab.t.inCall && tab.t.anyoneSharing
     width: parent.width
     spacing: Style.space(4)
 
     Repeater {
-      model: tab.t.anyoneSharing ? tab.emoji.concat(tab.sounds) : tab.sounds
+      model: tab.emoji.concat(tab.sounds)
 
       Button {
         required property var modelData

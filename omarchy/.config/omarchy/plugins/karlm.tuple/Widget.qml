@@ -5,7 +5,7 @@ import qs.Commons
 import qs.Ui
 
 // Tuple in the bar: the state comes live from `tuple state follow`, and the
-// panel's tabs (People, Call, Rooms, Settings) drive the rest of the CLI.
+// panel's tabs (People, Rooms, Call, Settings) drive the rest of the CLI.
 // Capture is left out: the Linux client has no transcription models yet.
 Panel {
   id: root
@@ -117,8 +117,8 @@ Panel {
   property string tab: "people"
   readonly property var tabs: [
     { value: "people", label: "People" },
-    { value: "call", label: "Call" },
     { value: "rooms", label: "Rooms" },
+    { value: "call", label: "Call" },
     { value: "settings", label: "Settings" }
   ]
   property string notice: ""

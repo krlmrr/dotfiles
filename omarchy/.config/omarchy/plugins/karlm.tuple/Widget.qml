@@ -5,7 +5,7 @@ import qs.Commons
 import qs.Ui
 
 // Tuple in the bar: the state comes live from `tuple state follow`, and the
-// panel's tabs (Call, People, Rooms, Settings) drive the rest of the CLI.
+// panel's tabs (People, Call, Rooms, Settings) drive the rest of the CLI.
 // Capture is left out: the Linux client has no transcription models yet.
 Panel {
   id: root
@@ -114,10 +114,10 @@ Panel {
   property string defaultSource: ""
 
   // --- Panel ------------------------------------------------------------------
-  property string tab: "call"
+  property string tab: "people"
   readonly property var tabs: [
-    { value: "call", label: "Call" },
     { value: "people", label: "People" },
+    { value: "call", label: "Call" },
     { value: "rooms", label: "Rooms" },
     { value: "settings", label: "Settings" }
   ]
@@ -236,6 +236,8 @@ Panel {
 
   onOpenedChanged: {
     if (!opened) return
+    // People by default; the call while there is one.
+    tab = inCall || ringing || calling ? "call" : "people"
     refreshLists()
     if (!audioProc.running) audioProc.running = true
     if (!updateCheckProc.running) updateCheckProc.running = true

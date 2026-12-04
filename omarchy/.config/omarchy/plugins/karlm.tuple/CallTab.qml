@@ -277,7 +277,7 @@ Column {
     spacing: Style.space(4)
 
     Repeater {
-      model: tab.emoji.concat(tab.sounds)
+      model: tab.t.anyoneSharing ? tab.emoji.concat(tab.sounds) : tab.sounds
 
       Button {
         required property var modelData
@@ -292,7 +292,7 @@ Column {
   }
 
   Flow {
-    visible: tab.t.inCall
+    visible: tab.t.inCall && tab.t.anyoneSharing
     width: parent.width
     spacing: Style.space(4)
 

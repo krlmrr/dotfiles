@@ -86,6 +86,13 @@ Panel {
       return String(call.sharer_user_id) === String(user.id)
     return pwSharing
   }
+  // Someone on the call, you or anyone else, is sharing a screen: emoji and
+  // animated reactions show on the shared screen, so they need one.
+  readonly property bool anyoneSharing: {
+    if (call && call.sharer_user_id !== undefined && call.sharer_user_id !== null && call.sharer_user_id !== 0)
+      return true
+    return sharing
+  }
   property bool webcamOn: false
   property bool handRaised: false
 

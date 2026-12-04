@@ -274,6 +274,31 @@ update_extras() {
     # line or Node major again brings the newest release of it, and services
     # update in place, keeping their data. Built-in services (Caddy, DNS, mail)
     # carry no version and ship with Flock.
+    # Every Compose project with a container on this machine, running or
+    # not: pull its images, and `up -d` recreates only the containers whose
+    # image changed. A project whose files the user cannot read (n8n keeps
+    # root-only .env files) runs under sudo, which `omarchy update` has
+    # already authorized. Old images are pruned afterwards.
+    update_docker() {
+        rc=0
+        while IFS=$'\t' read -r dir files; do
+            [ -n "$dir" ] && [ -d "$dir" ] || continue
+            args=(--project-directory "$dir")
+            IFS=, read -ra list <<<"$files"
+            for f in "${list[@]}"; do args+=(-f "$f"); done
+            run=()
+            for f in "$dir"/.env* "${list[@]}"; do
+                [ -e "$f" ] && [ ! -r "$f" ] && run=(sudo)
+            done
+            echo "$dir"
+            "${run[@]}" docker compose "${args[@]}" pull --quiet \
+                && "${run[@]}" docker compose "${args[@]}" up -d --remove-orphans \
+                || rc=1
+        done < <(docker ps -a --format '{{.Label "com.docker.compose.project.working_dir"}}	{{.Label "com.docker.compose.project.config_files"}}' | sort -u)
+        docker image prune -f >/dev/null
+        return $rc
+    }
+
     update_flock() {
         rc=0
         for php in $("$FLOCK" php list | grep -oE '[0-9]+\.[0-9]+'); do
@@ -294,6 +319,7 @@ update_extras() {
     command -v omarchy-plugin-update >/dev/null 2>&1 && step "Update Omarchy plugins" omarchy-plugin-update --yes
     command -v herdr >/dev/null 2>&1 && step "Update herdr plugins" herdr plugin update --yes
     [ -x "$FLOCK" ] && step "Update Flock's PHP, Node.js and services" update_flock
+    command -v docker >/dev/null 2>&1 && step "Update Docker containers" update_docker
 
     if [ ${#failed[@]} -gt 0 ]; then
         echo -e "\n\033[33mThese updates failed:\033[0m"

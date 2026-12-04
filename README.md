@@ -67,7 +67,9 @@ One command updates everything: it pulls this repo and relinks, then:
 
 The extras are the updates no package manager owns: Rust toolchains (`rustup`),
 Tuple, Omarchy plugins (omacast), herdr plugins, and the PHP, Node.js and
-services (PostgreSQL, MySQL, ...) that Flock downloads. Flock itself is the AUR
+services (PostgreSQL, MySQL, ...) that Flock downloads. Docker Compose
+projects with a container on the machine (the ones under `/opt`) pull new images
+and restart only the containers that changed; old images are pruned. Flock itself is the AUR
 package `flockphp-bin`, so the system update covers it. `dot update --extras` runs
 only those. A failed step is reported at the end without stopping the rest.
 

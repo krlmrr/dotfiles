@@ -36,8 +36,9 @@ end
 
 -- ── yabai ───────────────────────────────────────────────────────────────────
 -- Runs `yabai -m <args>` through hs.task so a hung or stopped yabai never
--- blocks a hotkey. Failures are ignored on purpose (empty desktop, no window in
--- that direction, service stopped): the key just does nothing. Absolute path
+-- blocks a hotkey. Failures are quiet on purpose (empty desktop, no window in
+-- that direction, service stopped): the key does nothing, unless the caller
+-- handles it in onDone, as the focus keys do. Absolute path
 -- because Hammerspoon does not inherit the shell PATH.
 --
 -- Args are split on whitespace, so quoted arguments are not supported.

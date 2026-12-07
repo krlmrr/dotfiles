@@ -8,6 +8,6 @@ yabai -m rule --add app="^Telegram$" manage=off
 yabai -m rule --add app="^FaceTime$" manage=off
 yabai -m rule --add app="^zoom\.us$" manage=off
 
-# Settings windows are temporary
-yabai -m rule --add title="^(.+ )?(Settings|Preferences)$" manage=off
+# Settings windows are temporary. Contains-match, capitalised, browsers excluded so web pages titled "...Settings" don't float.
+yabai -m rule --add title="(Settings|Preferences)" app!="^(Yab|Zen)$" manage=off
 yabai -m rule --add app="^System Settings$" manage=off

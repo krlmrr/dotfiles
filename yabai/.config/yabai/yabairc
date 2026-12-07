@@ -1,7 +1,11 @@
 #!/usr/bin/env sh
 
-# Binary space partitioning: every new window splits the focused one.
-yabai -m config layout bsp
+# Rules go first: yabai starts with tiling off, so floaters are marked before
+# anything tiles. Turning bsp on before the rules tiled every open window on a
+# restart (Slack, Discord, Messages went full size), and floating them after
+# the fact left them in their tile's shape.
+. "$HOME/.config/yabai/rules"
+yabai -m rule --apply
 
 # Even 8px edge padding and gap between windows.
 yabai -m config top_padding 8
@@ -13,7 +17,6 @@ yabai -m config window_gap 8
 # New windows open to the right/bottom of the focused one.
 yabai -m config window_placement second_child
 
-. "$HOME/.config/yabai/rules"
-
-# Apply rules to windows that are already open.
-yabai -m rule --apply
+# Binary space partitioning: every new window splits the focused one. Last, so
+# only windows the rules left managed get tiled.
+yabai -m config layout bsp

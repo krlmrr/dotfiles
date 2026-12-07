@@ -1,0 +1,19 @@
+#!/usr/bin/env sh
+
+# Binary space partitioning: every new window splits the focused one.
+yabai -m config layout bsp
+
+# Even 8px edge padding and gap between windows.
+yabai -m config top_padding 8
+yabai -m config bottom_padding 8
+yabai -m config left_padding 8
+yabai -m config right_padding 8
+yabai -m config window_gap 8
+
+# New windows open to the right/bottom of the focused one.
+yabai -m config window_placement second_child
+
+source "$HOME/.config/yabai/rules"
+
+# Apply rules to windows that are already open.
+yabai -m rule --apply

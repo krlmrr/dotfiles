@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+
+# Apps that float. One per line; a UI may rewrite this file.
+yabai -m rule --add app="^Slack$" manage=off
+yabai -m rule --add app="^Discord$" manage=off
+yabai -m rule --add app="^Messages$" manage=off
+yabai -m rule --add app="^Telegram$" manage=off
+yabai -m rule --add app="^FaceTime$" manage=off
+yabai -m rule --add app="^zoom\.us$" manage=off

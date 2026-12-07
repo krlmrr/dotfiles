@@ -16,6 +16,7 @@
 - yabai version ≥ 7.1.25 (window-to-space with SIP on).
 - No skhd, no sketchybar, no animations. Nothing copied from the old yabairc (`git show fd87985^:yabai/.yabairc` is reference only).
 - Float rules: exactly Slack, Discord, Messages, Telegram, FaceTime, zoom.us. Mail stays tiled.
+- Settings windows float (added by Karl mid-build): `title="^(.+ )?(Settings|Preferences)$"` (case-sensitive, so `settings.json` in an editor title does not match) and `app="^System Settings$"`, both `manage=off`, in `rules`.
 - Dotfiles: commit straight to `main`. Karl has unrelated uncommitted work in `herdr-app/…`, `homebrew/…/Brewfile` (a `bacon` line), `nvim/…` and `zsh/.zshrc`. **Never stage or commit his hunks.** For the Brewfile, stage only the yabai lines (build a patch and `git apply --cached`); if that can't be done cleanly, leave the Brewfile uncommitted and say so.
 - Test the Hammerspoon config with `hs -c 'hs.reload()'` and read errors from `hs -c 'hs.console.getConsole()'`. The config auto-reloads on save.
 - yabai binary path: resolve once with `/opt/homebrew/bin/yabai`. Hammerspoon's `hs.execute` does not inherit the shell PATH.

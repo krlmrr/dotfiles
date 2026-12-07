@@ -12,6 +12,10 @@ project, once he has lived with this for a few days.
 - Tiling (bsp) with padding and gaps.
 - Messaging and call apps float from day one: Slack, Discord, Messages,
   Telegram, FaceTime, zoom.us. Mail stays tiled.
+- Settings windows float, since they're temporary: any window titled
+  `Settings`/`Preferences` or ending in ` Settings`/` Preferences`, plus the
+  System Settings app. Apps that title settings after the open pane (Yab) get
+  a rule only when one actually tiles.
 - Move a window to desktop N, and follow it there.
 - Keep the config tiny, so a future UI can own the rules.
 

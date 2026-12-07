@@ -18,7 +18,7 @@
     "anomalyco/tap/opencode",
     "anomalyco/tap/opencode-v2",
     "antoniorodr/memo/memo",
-    "koekeishiya/formulae/yabai",
+    "asmvik/formulae/yabai",
     "microsoft/mssql-release/msodbcsql18",
     "osx-cross/arm/arm-none-eabi-binutils",
     "osx-cross/arm/arm-none-eabi-gcc@8",

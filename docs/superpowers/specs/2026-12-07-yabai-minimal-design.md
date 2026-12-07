@@ -11,7 +11,7 @@ project, once he has lived with this for a few days.
 
 - Tiling (bsp) with padding and gaps.
 - Messaging and call apps float from day one: Slack, Discord, Messages,
-  Telegram, FaceTime, zoom.us. Mail stays tiled.
+  Telegram, FaceTime, zoom.us, and Finder. Mail stays tiled.
 - Settings windows float, since they're temporary: any window whose title
   contains `Settings` or `Preferences` (capitalised, so `settings.json` doesn't
   match), except in browsers (Yab, Zen), plus the System Settings app.

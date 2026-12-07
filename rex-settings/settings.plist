@@ -10,6 +10,8 @@
 	<true/>
 	<key>Workspace.animationStyle</key>
 	<string>natural</string>
+	<key>Workspace.appIcon</key>
+	<string>spook</string>
 	<key>Workspace.balancesSplitsOnCreation</key>
 	<true/>
 	<key>Workspace.cursorShader</key>
@@ -150,6 +152,12 @@
 	<true/>
 	<key>Workspace.focusFollowsMouse</key>
 	<true/>
+	<key>Workspace.hiddenChromeButtons</key>
+	<array>
+		<string>activity</string>
+		<string>commandPalette</string>
+		<string>newTab</string>
+	</array>
 	<key>Workspace.hiddenPaneButtons</key>
 	<array>
 		<string>close</string>
@@ -200,7 +208,7 @@
 	<key>Workspace.sidebarShowsActivity</key>
 	<false/>
 	<key>Workspace.sidebarWidth</key>
-	<real>444.0</real>
+	<real>454.0</real>
 	<key>Workspace.tabIconCount</key>
 	<integer>3</integer>
 	<key>Workspace.tabIconTintMode</key>

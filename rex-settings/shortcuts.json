@@ -14,6 +14,13 @@
           "cmd+w"
         ],
         "source" : "settings"
+      },
+      {
+        "action" : "client.font.decrease",
+        "keys" : [
+          "cmd+="
+        ],
+        "source" : "settings"
       }
     ],
     "name" : "settings",
@@ -274,6 +281,156 @@
         "action" : "client.tab_style.toggle",
         "keys" : [
           "shift+cmd+s"
+        ]
+      },
+      {
+        "action" : "client.window.new",
+        "keys" : [
+          "shift+cmd+n"
+        ]
+      },
+      {
+        "action" : "session.new",
+        "keys" : [
+          "cmd+n"
+        ]
+      },
+      {
+        "action" : "session.new.on_host",
+        "keys" : [
+          "alt+cmd+n"
+        ]
+      },
+      {
+        "action" : "pane.minimize_floating",
+        "keys" : [
+          "alt+cmd+m"
+        ]
+      },
+      {
+        "action" : "pane.minimize_all_floating",
+        "keys" : [
+          "alt+shift+cmd+enter"
+        ]
+      },
+      {
+        "action" : "pane.copy_mode.enter",
+        "keys" : [
+          "shift+cmd+c"
+        ]
+      },
+      {
+        "action" : "client.prompt.previous",
+        "keys" : [
+          "cmd+up"
+        ]
+      },
+      {
+        "action" : "client.prompt.next",
+        "keys" : [
+          "cmd+down"
+        ]
+      },
+      {
+        "action" : "client.scroll.page_up",
+        "keys" : [
+          "cmd+pageup"
+        ]
+      },
+      {
+        "action" : "client.scroll.page_down",
+        "keys" : [
+          "cmd+pagedown"
+        ]
+      },
+      {
+        "action" : "client.scroll.top",
+        "keys" : [
+          "cmd+home"
+        ]
+      },
+      {
+        "action" : "client.scroll.bottom",
+        "keys" : [
+          "cmd+end"
+        ]
+      },
+      {
+        "action" : "client.window.fullscreen.toggle",
+        "keys" : [
+          "ctrl+cmd+f"
+        ]
+      },
+      {
+        "action" : "client.update.accept_when_idle",
+        "keys" : [
+          "alt+shift+cmd+u"
+        ]
+      },
+      {
+        "action" : "session.undo_close",
+        "keys" : [
+          "shift+cmd+t"
+        ]
+      },
+      {
+        "action" : "client.tab.move.backward",
+        "keys" : [
+          "ctrl+shift+up"
+        ]
+      },
+      {
+        "action" : "client.tab.move.forward",
+        "keys" : [
+          "ctrl+shift+down"
+        ]
+      },
+      {
+        "action" : "client.tab.unread",
+        "keys" : [
+          "alt+cmd+u"
+        ]
+      },
+      {
+        "action" : "client.navigate.back",
+        "keys" : [
+          "alt+cmd+["
+        ]
+      },
+      {
+        "action" : "client.navigate.forward",
+        "keys" : [
+          "alt+cmd+]"
+        ]
+      },
+      {
+        "action" : "client.font.decrease",
+        "keys" : [
+          "cmd+-"
+        ]
+      },
+      {
+        "action" : "client.font.increase",
+        "keys" : [
+          "cmd+="
+        ]
+      },
+      {
+        "action" : "client.sidebar.filter.focus",
+        "keys" : [
+          "alt+cmd+f"
+        ]
+      },
+      {
+        "action" : "client.toolbar.reveal",
+        "keys" : [
+          "alt+cmd+t"
+        ]
+      },
+      {
+        "action" : "client.pane_header.reveal",
+        "keys" : [
+          "alt+shift+cmd+t"
         ]
       }
     ]

@@ -15,7 +15,10 @@ project, once he has lived with this for a few days.
 - Settings windows float, since they're temporary: any window whose title
   contains `Settings` or `Preferences` (capitalised, so `settings.json` doesn't
   match), except in browsers (Yab, Zen), plus the System Settings app.
-- Move a window to desktop N, and follow it there.
+- ~~Move a window to desktop N, and follow it there.~~ Dropped 2026-12-07:
+  `yabai -m window --space` exits 0 but does nothing on macOS 27.3 with yabai
+  7.1.25 (SIP on). Karl declined the titlebar-drag workaround. Revisit when
+  yabai fixes it for macOS 27.
 - Keep the config tiny, so a future UI can own the rules.
 
 ## Non-goals and anti-goals

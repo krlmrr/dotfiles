@@ -118,6 +118,8 @@ git push
 
 ### Task 3: Move a window to desktop N and follow it
 
+> **Dropped (2026-12-07).** `window --space` is a silent no-op on macOS 27.3 / yabai 7.1.25; Karl declined the titlebar-drag hack. Not built.
+
 **Files:**
 - Modify: `hammerspoon/.hammerspoon/init.lua`: add `cmd+shift+1…9` next to the existing `cmd+1…9` loop
 

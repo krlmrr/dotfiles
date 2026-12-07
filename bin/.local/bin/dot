@@ -314,7 +314,24 @@ update_extras() {
         return $rc
     }
 
+    # Where Flock doesn't keep it (the Mac), the Laravel CLI comes from
+    # laravel.com/install.sh, which has no Homebrew formula and no self-update.
+    # Rerun the installer only when it offers a newer version, and keep it out
+    # of the shell config: .zshrc already puts ~/.laravel/bin on PATH.
+    update_laravel_cli() {
+        installer=$(curl -fsSL https://laravel.com/install.sh) || return 1
+        latest=$(sed -n 's/^APP_VERSION="\(.*\)"$/\1/p' <<<"$installer")
+        current=$("$HOME/.laravel/bin/laravel" --version 2>/dev/null | awk '{print $NF}')
+        if [ -n "$latest" ] && [ "$latest" = "$current" ]; then
+            echo "Laravel CLI $current is current"
+            return 0
+        fi
+        LARAVEL_CLI_NO_MODIFY_PATH=1 sh <<<"$installer"
+    }
+
     command -v rustup >/dev/null 2>&1 && step "Update Rust toolchains" rustup update
+    [ ! -x "$FLOCK" ] && [ -f "$HOME/.config/laravel-cli/laravel-cli-receipt.json" ] \
+        && step "Update the Laravel CLI" update_laravel_cli
     [ -x "$HOME/.local/bin/tuple-update" ] && step "Update Tuple" "$HOME/.local/bin/tuple-update"
     command -v omarchy-plugin-update >/dev/null 2>&1 && step "Update Omarchy plugins" omarchy-plugin-update --yes
     command -v herdr >/dev/null 2>&1 && step "Update herdr plugins" herdr plugin update --yes

@@ -34,30 +34,67 @@ for i = 1, 9 do
   )
 end
 
-local FOCUS_KEYS = {
-  h = "West",
-  j = "South",
-  k = "North",
-  l = "East",
-  left = "West",
-  down = "South",
-  up = "North",
-  right = "East",
-}
+-- ── yabai ───────────────────────────────────────────────────────────────────
+-- Runs `yabai -m <args>` through hs.task so a hung or stopped yabai never
+-- blocks a hotkey. Failures are ignored on purpose (empty desktop, no window in
+-- that direction, service stopped): the key just does nothing. Absolute path
+-- because Hammerspoon does not inherit the shell PATH.
+--
+-- onDone(exitCode, stdout) is optional, for callers that need to chain on it.
+-- Tasks are held in a table until they exit, since an unreferenced hs.task can
+-- be garbage-collected before its callback fires.
+local YABAI = "/opt/homebrew/bin/yabai"
+local yabaiTasks = {}
 
-local function focusToward(direction)
-  return function()
-    local win = hs.window.focusedWindow()
-    if win then
-      win["focusWindow" .. direction](win, nil, nil, true)
+local function yabai(args, onDone)
+  local task
+  local cmd = { "-m" }
+  for word in args:gmatch("%S+") do
+    table.insert(cmd, word)
+  end
+  task = hs.task.new(YABAI, function(exitCode, stdout)
+    yabaiTasks[task] = nil
+    if onDone then
+      onDone(exitCode, stdout)
     end
+  end, cmd)
+  if task and task:start() then
+    yabaiTasks[task] = true
   end
 end
 
+local FOCUS_KEYS = {
+  h = "west",
+  j = "south",
+  k = "north",
+  l = "east",
+  left = "west",
+  down = "south",
+  up = "north",
+  right = "east",
+}
+
+-- alt+<key> focuses, alt+shift+<key> swaps with the neighbour that way.
 local focusKeys = {}
+local swapKeys = {}
 for key, direction in pairs(FOCUS_KEYS) do
-  table.insert(focusKeys, hs.hotkey.bind({ "alt" }, key, focusToward(direction)))
+  table.insert(
+    focusKeys,
+    hs.hotkey.bind({ "alt" }, key, function()
+      yabai("window --focus " .. direction)
+    end)
+  )
+  table.insert(
+    swapKeys,
+    hs.hotkey.bind({ "alt", "shift" }, key, function()
+      yabai("window --swap " .. direction)
+    end)
+  )
 end
+
+local floatKey = hs.hotkey.bind({ "alt", "shift" }, "space", function()
+  yabai("window --toggle float")
+end)
 
 local GHOSTTY = "com.mitchellh.ghostty"
 

@@ -40,6 +40,8 @@ end
 -- that direction, service stopped): the key just does nothing. Absolute path
 -- because Hammerspoon does not inherit the shell PATH.
 --
+-- Args are split on whitespace, so quoted arguments are not supported.
+--
 -- onDone(exitCode, stdout) is optional, for callers that need to chain on it.
 -- Tasks are held in a table until they exit, since an unreferenced hs.task can
 -- be garbage-collected before its callback fires.
@@ -74,22 +76,35 @@ local FOCUS_KEYS = {
   right = "east",
 }
 
--- alt+<key> focuses, alt+shift+<key> swaps with the neighbour that way.
+-- alt+<key> focuses, alt+shift+<key> swaps with the neighbour that way. If yabai
+-- can't focus (focused window is floating, or yabai is stopped) it exits
+-- non-zero, so fall back to Hammerspoon's own directional focus. Swap skips the
+-- arrow keys: alt+shift+left/right is macOS select-by-word.
 local focusKeys = {}
 local swapKeys = {}
 for key, direction in pairs(FOCUS_KEYS) do
+  local hsDirection = direction:sub(1, 1):upper() .. direction:sub(2)
   table.insert(
     focusKeys,
     hs.hotkey.bind({ "alt" }, key, function()
-      yabai("window --focus " .. direction)
+      yabai("window --focus " .. direction, function(exitCode)
+        if exitCode ~= 0 then
+          local win = hs.window.focusedWindow()
+          if win then
+            win["focusWindow" .. hsDirection](win, nil, nil, true)
+          end
+        end
+      end)
     end)
   )
-  table.insert(
-    swapKeys,
-    hs.hotkey.bind({ "alt", "shift" }, key, function()
-      yabai("window --swap " .. direction)
-    end)
-  )
+  if #key == 1 then
+    table.insert(
+      swapKeys,
+      hs.hotkey.bind({ "alt", "shift" }, key, function()
+        yabai("window --swap " .. direction)
+      end)
+    )
+  end
 end
 
 local floatKey = hs.hotkey.bind({ "alt", "shift" }, "space", function()
@@ -147,11 +162,17 @@ end
 -- Saves a trip to the menu bar on every edit. Only reacts to .lua files, since
 -- the watcher fires for anything in the directory.
 --
--- Kept in a file-scope local on purpose: a pathwatcher that isn't referenced
--- gets garbage-collected and silently stops working. Same reason the eventtaps
--- and watchers above are held in locals.
-local configWatcher = hs.pathwatcher
-  .new(os.getenv("HOME") .. "/.hammerspoon/", function(files)
+-- Watches the resolved directory, not ~/.hammerspoon/: init.lua there is a stow
+-- symlink into the dotfiles repo, so edits to the real file never fire a watcher
+-- on the link's directory.
+--
+-- Kept in a global on purpose: a pathwatcher that isn't referenced gets
+-- garbage-collected and silently stops working. A file-scope local doesn't
+-- help, since the chunk's locals are collectable once it finishes running.
+local realConfig = hs.fs.pathToAbsolute(os.getenv("HOME") .. "/.hammerspoon/init.lua")
+local configDir = realConfig and realConfig:match("^(.*)/[^/]+$") or (os.getenv("HOME") .. "/.hammerspoon")
+configWatcher = hs.pathwatcher
+  .new(configDir .. "/", function(files)
     for _, f in ipairs(files) do
       if f:sub(-4) == ".lua" then
         hs.reload()

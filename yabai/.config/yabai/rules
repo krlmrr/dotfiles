@@ -11,6 +11,7 @@ yabai -m rule --add app="^Finder$" manage=off
 yabai -m rule --add app="^Harvest$" manage=off
 yabai -m rule --add app="^1Password$" manage=off
 yabai -m rule --add app="^OrbStack$" manage=off
+yabai -m rule --add app="^LilyView$" manage=off
 
 # Settings windows are temporary. Contains-match, capitalised, browsers excluded so web pages titled "...Settings" don't float.
 yabai -m rule --add title="(Settings|Preferences)" app!="^(Yab|Zen)$" manage=off

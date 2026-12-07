@@ -19,7 +19,9 @@ source "$OMARCHY_PATH/default/bash/rc"
 #
 # Make an alias for invoking commands you use constantly
 # alias p='python'
-alias a='php artisan'
+# PHP Laravel apps have an artisan file; Laravel for Rust apps go through the laravel CLI.
+unalias a 2>/dev/null
+a() { if [[ -f artisan ]]; then php artisan "$@"; else laravel "$@"; fi }
 export PATH="$HOME/.config/composer/vendor/bin:$PATH"
 
 # Added by LM Studio CLI (lms)

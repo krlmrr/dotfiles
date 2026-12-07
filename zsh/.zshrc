@@ -166,7 +166,9 @@ gsync() {
 # Herd
 [ -d "$HOME/Library/Application Support/Herd/bin" ] && export PATH="$HOME/Library/Application Support/Herd/bin:$PATH"
 
-alias a="php artisan"
+# PHP Laravel apps have an artisan file; Laravel for Rust apps go through the laravel CLI.
+unalias a 2>/dev/null
+a() { if [[ -f artisan ]]; then php artisan "$@"; else laravel "$@"; fi }
 
 # Clear any pre-existing brewup alias (from older builds of this file or sourced state)
 # so the function definition below doesn't collide with a stale alias in re-sourced shells.

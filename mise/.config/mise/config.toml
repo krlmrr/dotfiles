@@ -3,6 +3,7 @@ go = "latest"
 "github:webstonehq/tuxedo" = "latest"
 "npm:eslint_d" = "latest"
 php = "latest"
+node = "26.14.0"
 
 [settings.upgrade]
 

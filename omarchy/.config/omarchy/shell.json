@@ -17,24 +17,24 @@
       ],
       "centerEnd": [
         {
-          "id": "omarchy.elsewhen",
           "cities": [
             {
               "name": "Houston",
               "zone": "America/Chicago"
             },
             {
-              "name": "Greece",
-              "zone": "Europe/Athens",
               "lat": 39,
               "lon": 22,
-              "region": "GR"
+              "name": "Greece",
+              "region": "GR",
+              "zone": "Europe/Athens"
             },
             {
               "name": "Bucharest",
               "zone": "Europe/Bucharest"
             }
-          ]
+          ],
+          "id": "omarchy.elsewhen"
         },
         {
           "id": "omarchy.weather"
@@ -74,6 +74,9 @@
           "id": "omarchy.network"
         },
         {
+          "id": "omarchy.mv7plus"
+        },
+        {
           "id": "omarchy.audio"
         },
         {
@@ -93,7 +96,7 @@
   },
   "dock": {
     "pinned": [
-      "org.gnome.Nautilus",
+      "folio",
       "chromium",
       "foot",
       "omacalc",
@@ -101,7 +104,8 @@
       "X",
       "YouTube"
     ],
-    "position": "bottom"
+    "position": "bottom",
+    "visibility": "hidden"
   },
   "idle": {
     "lock": 300,

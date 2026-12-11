@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "karlm.flock",
+  "name": "Flock",
+  "version": "0.1.0",
+  "author": "Karl Murray",
+  "description": "Sites, services and caught mail from Flock, in the bar",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Widget.qml"
+  },
+  "barWidget": {
+    "displayName": "Flock",
+    "description": "Sites, services and caught mail from Flock, in the bar",
+    "category": "Development",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

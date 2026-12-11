@@ -34,3 +34,10 @@ o.window("^org\\.omarchy\\.omarchy-launch-docker-tui$", { tag = "+floating-windo
 
 -- Launcher keys live in hypr/launcher-keys.lua.
 require("hypr.launcher-keys")
+
+-- No titlebars. Omarchy's titlebar plugin gives every floating window one
+-- (Slack and Discord float above), and has no setting to turn them off.
+-- Super + drag still moves a floating window.
+if hl.plugin and hl.plugin.hyprbars then
+  hl.window_rule({ match = { class = ".*" }, ["hyprbars:no_bar"] = true })
+end

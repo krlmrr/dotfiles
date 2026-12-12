@@ -154,7 +154,8 @@ vim.api.nvim_create_autocmd("FileType", {
 		local win = vim.api.nvim_get_current_win()
 		local function to_first_plugin(tries)
 			local view = require("lazy.view").view
-			local first = view and view.render and view.render.locations[1]
+			local locations = view and view.render and view.render.locations
+			local first = locations and locations[1]
 			if not first then
 				if tries > 0 then
 					vim.defer_fn(function()

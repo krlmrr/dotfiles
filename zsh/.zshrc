@@ -166,6 +166,9 @@ gsync() {
 # Herd
 [ -d "$HOME/Library/Application Support/Herd/bin" ] && export PATH="$HOME/Library/Application Support/Herd/bin:$PATH"
 
+# Laravel CLI (must come after Herd so it shadows Herd's laravel)
+export PATH="$HOME/.laravel/bin:$PATH"
+
 # PHP Laravel apps have an artisan file; Laravel for Rust apps go through the laravel CLI.
 unalias a 2>/dev/null
 a() { if [[ -f artisan ]]; then php artisan "$@"; else laravel "$@"; fi }
@@ -300,3 +303,5 @@ export HERD_PHP_82_INI_SCAN_DIR="/Users/karlm/Library/Application Support/Herd/c
 
 # Flock (added by `flock install`)
 if [ -d "/home/karlm/.local/share/flock/bin" ]; then export PATH="/home/karlm/.local/share/flock/bin":"/home/karlm/.local/share/flock/node-global/current/bin":"$PATH"; fi
+
+. "$HOME/.config/laravel-cli/env.sh"

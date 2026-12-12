@@ -304,4 +304,4 @@ export HERD_PHP_82_INI_SCAN_DIR="/Users/karlm/Library/Application Support/Herd/c
 # Flock (added by `flock install`)
 if [ -d "/home/karlm/.local/share/flock/bin" ]; then export PATH="/home/karlm/.local/share/flock/bin":"/home/karlm/.local/share/flock/node-global/current/bin":"$PATH"; fi
 
-. "$HOME/.config/laravel-cli/env.sh"
+[ -f "$HOME/.config/laravel-cli/env.sh" ] && . "$HOME/.config/laravel-cli/env.sh"

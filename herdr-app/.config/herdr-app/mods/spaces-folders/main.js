@@ -34,6 +34,10 @@ function place(s, ps) {
   const tabs = new Set((s.tabs ?? []).map((c) => c.id));
   return ps.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder;
 }
+function dropOne(list, item) {
+  const at = list.indexOf(item);
+  if (at !== -1) list.splice(at, 1);
+}
 const rowHeight = ({ tree }) => (tree ? 28 : 30);
 const RAIL_CELL = 32;
 // A space in a folder: its avatar under the folder's name (an avatar's width and its gap).
@@ -333,20 +337,39 @@ export default class Spaces extends View {
   }
 
   folderOf(w) {
-    const key = this.memberKey(w);
-    return this.folders.find((f) => f.ids?.[w.id] !== undefined) ?? this.folders.find((f) => f.members.includes(key)) ?? null;
+    return this.folders.find((f) => f.ids?.[w.id] !== undefined) ?? null;
   }
 
-  // Put a space in a folder, or in none.
   file(w, id) {
-    const key = this.memberKey(w);
     for (const f of this.folders) {
-      if (f.ids?.[w.id] !== undefined) { f.members = f.members.filter((n) => n !== f.ids[w.id]); delete f.ids[w.id]; }
-      f.members = f.members.filter((n) => n !== key);
+      if (f.ids?.[w.id] === undefined) continue;
+      dropOne(f.members, f.ids[w.id]);
+      delete f.ids[w.id];
     }
     const f = this.folders.find((f) => f.id === id);
-    if (f) { f.members.push(key); (f.ids ??= {})[w.id] = key; }
+    if (f) {
+      const key = this.memberKey(w);
+      f.members.push(key);
+      (f.ids ??= {})[w.id] = key;
+    }
     this.saveFolders();
+  }
+
+  adoptByName(sp) {
+    const claimed = new Set(this.folders.flatMap((f) => Object.keys(f.ids ?? {})));
+    let changed = false;
+    for (const f of this.folders) {
+      const unheld = [...f.members];
+      for (const key of Object.values(f.ids ?? {})) dropOne(unheld, key);
+      for (const key of unheld) {
+        const w = sp.find((s) => !claimed.has(s.id) && (s.machine ?? null) === (f.machine ?? null) && this.memberKey(s) === key);
+        if (!w) continue;
+        (f.ids ??= {})[w.id] = key;
+        claimed.add(w.id);
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   // A filed space whose name changed keeps its folder: its remembered name becomes
@@ -360,12 +383,13 @@ export default class Spaces extends View {
         if (!w) { delete f.ids[id]; changed = true; continue; }
         const key = this.memberKey(w);
         if (key === old) continue;
-        f.members = f.members.filter((n) => n !== old && n !== key);
+        dropOne(f.members, old);
         f.members.push(key);
         f.ids[id] = key;
         changed = true;
       }
     }
+    if (this.adoptByName(sp)) changed = true;
     if (changed) this.saveFolders();
     return changed;
   }

@@ -9,5 +9,6 @@
   "terminal_scroll_speed": 1,
   "minimum_contrast": 1,
   "telemetry": false,
-  "font": "JetBrainsMono Nerd Font"
+  "font": "MonoLisa",
+  "ui_font": "Inter"
 }

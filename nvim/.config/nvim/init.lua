@@ -27,7 +27,9 @@ else
 	-- Load plugins
 	require("lazy").setup({
 		{ import = "plugins" },
-	}, {})
+	}, {
+		ui = { border = "rounded", backdrop = 100 },
+	})
 
 	-- Load keymaps after plugins
 	require("config.keymaps")

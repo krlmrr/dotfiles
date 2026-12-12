@@ -101,7 +101,7 @@ local function apply_plugin_highlights()
 
 	-- Floating windows
 	vim.api.nvim_set_hl(0, "NormalFloat", { bg = "NONE" })
-	vim.api.nvim_set_hl(0, "FloatBorder", { fg = colors.fg_muted, bg = "NONE" })
+	vim.api.nvim_set_hl(0, "FloatBorder", { fg = colors.accent, bg = "NONE" })
 	vim.api.nvim_set_hl(0, "FloatTitle", { fg = colors.fg, bg = "NONE" })
 
 	-- Dashboard

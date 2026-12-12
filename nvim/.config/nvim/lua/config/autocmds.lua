@@ -137,3 +137,17 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 		require("config.function-spacing").apply(args.buf)
 	end,
 })
+
+-- Lazy: highlight the current line and hide the cursor, like the dashboard and neo-tree
+vim.api.nvim_create_autocmd("FileType", {
+	group = vim.api.nvim_create_augroup("LazyCursor", { clear = true }),
+	pattern = "lazy",
+
+	callback = function(args)
+		local cursor = require("config.cursor")
+		vim.wo.cursorline = true
+		cursor.hide()
+		vim.api.nvim_create_autocmd("WinEnter", { buffer = args.buf, callback = cursor.hide })
+		vim.api.nvim_create_autocmd({ "WinLeave", "BufWipeout" }, { buffer = args.buf, callback = cursor.show })
+	end,
+})

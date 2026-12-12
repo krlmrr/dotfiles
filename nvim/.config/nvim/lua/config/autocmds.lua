@@ -149,5 +149,26 @@ vim.api.nvim_create_autocmd("FileType", {
 		cursor.hide()
 		vim.api.nvim_create_autocmd("WinEnter", { buffer = args.buf, callback = cursor.hide })
 		vim.api.nvim_create_autocmd({ "WinLeave", "BufWipeout" }, { buffer = args.buf, callback = cursor.show })
+
+		-- Start on the first plugin, not the blank line above the buttons
+		local win = vim.api.nvim_get_current_win()
+		local function to_first_plugin(tries)
+			local view = require("lazy.view").view
+			local first = view and view.render and view.render.locations[1]
+			if not first then
+				if tries > 0 then
+					vim.defer_fn(function()
+						to_first_plugin(tries - 1)
+					end, 20)
+				end
+				return
+			end
+			if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_cursor(win)[1] < first.from then
+				vim.api.nvim_win_set_cursor(win, { first.from, 0 })
+			end
+		end
+		vim.schedule(function()
+			to_first_plugin(10)
+		end)
 	end,
 })

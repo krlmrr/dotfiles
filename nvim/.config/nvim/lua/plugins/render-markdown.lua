@@ -6,5 +6,6 @@ return {
 		render_modes = { "n", "c", "t" },
 		anti_conceal = { enabled = false },
 		heading = { backgrounds = {}, position = "inline" },
+		pipe_table = { head = "RenderMarkdownTableRow" },
 	},
 }

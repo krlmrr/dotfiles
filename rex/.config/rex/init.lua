@@ -35,7 +35,28 @@ rex.bind("prefix/tab", "pane.focus_next")
 rex.bind("prefix/shift+tab", "pane.focus_previous")
 rex.bind("prefix/v", "pane.split.right")
 rex.bind("prefix/-", "pane.split.down")
-rex.bind("prefix/x", "pane.close")
+rex.action({
+  name = "close_pane_or_tab",
+  title = "Close Pane or Tab",
+  run = function(ctx)
+    local view = rex.session.view({})
+    for _, window in ipairs(view.windows or {}) do
+      local count, found = 0, false
+      for _, layer in ipairs(window.layers or {}) do
+        for _, block in ipairs(layer.blocks or {}) do
+          count = count + 1
+          found = found or block.block_id == ctx.block_id
+        end
+      end
+      if found then
+        rex.client.queue(count > 1 and "pane.close" or "client.tab.close")
+        return
+      end
+    end
+    rex.client.queue("pane.close")
+  end,
+})
+rex.bind("prefix/x", "close_pane_or_tab")
 rex.bind("prefix/z", "pane.zoom")
 
 rex.bind("prefix/r", "client.mode.enter", { name = "resize" })

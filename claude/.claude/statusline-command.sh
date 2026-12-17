@@ -7,14 +7,10 @@ input=$(cat)
 
 # ── Colors ──────────────────────────────────────────────────────────────────
 bold='\033[1m'
-cyan='\033[96m'
-magenta='\033[95m'
-green='\033[92m'
+green='\033[32m'
 grey='\033[90m'
-red='\033[91m'
-yellow='\033[93m'
-white='\033[97m'
-blue='\033[94m'
+red='\033[31m'
+yellow='\033[33m'
 reset='\033[0m'
 
 # ── Context progress bar ───────────────────────────────────────────────────
@@ -49,7 +45,7 @@ if [ -n "$used_pct" ]; then
   i=0
   while [ $i -lt $empty ];  do bar="${bar}░"; i=$(( i + 1 )); done
 
-  bar_seg=$(printf "${bar_emoji} ${bar_color}${bar}${reset} ${white}${used_int}%%${reset}")
+  bar_seg=$(printf "${bar_emoji} ${bar_color}${bar}${reset} ${bold}${used_int}%%${reset}")
 fi
 
 # ── API usage (5h + 7d) ────────────────────────────────────────────────────
@@ -58,13 +54,13 @@ pct_5h=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty 
 pct_7d=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty | floor')
 reset_5h=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty | strflocaltime("%-I:%M%p") | ascii_downcase | rtrimstr("m")')
 if [ -n "$pct_5h" ] && [ -n "$pct_7d" ]; then
-  usage_seg=$(printf "📊 ${yellow}5h:${reset} ${white}${pct_5h}%%${reset}  ${yellow}7d:${reset} ${white}${pct_7d}%%${reset}${reset_5h:+  ${yellow}r:${reset} ${white}${reset_5h}${reset}}")
+  usage_seg=$(printf "📊 5h: ${bold}${pct_5h}%%${reset}  7d: ${bold}${pct_7d}%%${reset}${reset_5h:+  r: ${bold}${reset_5h}${reset}}")
 fi
 
 model_seg=""
 model=$(echo "$input" | jq -r '.model.display_name // empty')
 if [ -n "$model" ]; then
-  model_seg=$(printf "🤖 ${cyan}${model}${reset}")
+  model_seg=$(printf "🤖 ${bold}${model}${reset}")
 fi
 
 # ── Line 2: context bar | usage | model ───────────────────────────────────

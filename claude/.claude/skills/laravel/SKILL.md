@@ -64,10 +64,10 @@ $variant = ProductVariant::query()->firstWhere('sku', $sku);
 
 - Mass assignment: always `protected $guarded = [];`. Never use `$fillable`.
 - Declare the factory with the `#[UseFactory(XFactory::class)]` attribute. Keep the `HasFactory` trait; drop the redundant `/** @use HasFactory<XFactory> */` generic.
-- Model attributes are for config only (`#[UseFactory]`, `#[ObservedBy]`, …); keep `$guarded`, `$hidden`, and `casts()` as properties/methods — never `#[Fillable]` / `#[Hidden]`.
+- Model attributes are for config only (`#[UseFactory]`, `#[ObservedBy]`, …); keep `$guarded`, `$hidden`, and `casts()` as properties/methods, never `#[Fillable]` / `#[Hidden]`.
 - Don't assign-then-`instanceof` an `Authenticatable`; act on the typed model via its identifier (`User::whereKey($event->user->getAuthIdentifier())`).
 
-Read `references/eloquent.md` before writing model code.
+Read [references/eloquent.md](references/eloquent.md) before writing model code.
 
 ## Method Chaining
 
@@ -75,10 +75,11 @@ One method per line when chaining.
 
 ```php
 // Wrong
-$users = User::where('active', true)->where('role', 'admin')->orderBy('name')->get();
+$users = User::query()->where('active', true)->where('role', 'admin')->orderBy('name')->get();
 
 // Right
-$users = User::where('active', true)
+$users = User::query()
+    ->where('active', true)
     ->where('role', 'admin')
     ->orderBy('name')
     ->get();
@@ -96,7 +97,7 @@ Run code formatting frequently after making changes. Prefer Duster over Pint, bu
 ./vendor/bin/pint
 ```
 
-## Avoid Nested Ifs — Use Laravel Alternatives
+## Avoid Nested Ifs: Use Laravel Alternatives
 
 Laravel provides expressive alternatives to nested conditionals. Use them:
 
@@ -107,8 +108,8 @@ Laravel provides expressive alternatives to nested conditionals. Use them:
 - `tap()` for acting on a value without breaking the chain
 - Pipelines for sequential transformations
 
-Build values with expressions instead of conditionally appending (`array_filter([...])` over an `if`), and keep empty method bodies on one line (`__construct(...) {}`). See `references/php-style.md`.
+Build values with expressions instead of conditionally appending (`array_filter([...])` over an `if`), and keep empty method bodies on one line (`__construct(...) {}`). See [references/php-style.md](references/php-style.md).
 
 ## Local Development
 
-Solo (`soloterm/solo`) is always running. Use `php artisan solo` commands and assume Solo is managing background processes (Vite, queue workers, logs, etc.) — never suggest starting these manually.
+Solo (`soloterm/solo`) is always running. Use `php artisan solo` commands and assume Solo is managing background processes (Vite, queue workers, logs, etc.), and never suggest starting these manually.

@@ -2,7 +2,7 @@
 
 ## Build results with expressions, not conditional assignment
 
-Prefer an expression that produces the value over an `if` that mutates one. (Simple guard-clause early returns are fine — see the `general` skill's "No Flying Vs". This is about *building values*, not bailing early.)
+Prefer an expression that produces the value over an `if` that mutates one. (Simple guard-clause early returns are fine; see the `general` skill's "No Flying Vs". This is about *building values*, not bailing early.)
 
 ```php
 // Wrong - conditionally append with an if
@@ -56,4 +56,4 @@ public function __construct(private Request $request)
 public function __construct(private Request $request) {}
 ```
 
-A constructor cannot declare a return type — `__construct(...): void` is a fatal error.
+A constructor cannot declare a return type: `__construct(...): void` is a fatal error.

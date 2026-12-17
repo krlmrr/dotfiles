@@ -12,20 +12,21 @@ Follow these rules when writing or modifying any code:
 
 Never write comments in code. No docblocks, no inline comments, no TODO comments. The code should be self-explanatory through clear naming and structure.
 
-The one exception is PHPStan type annotations that carry information the native type declaration *cannot* — generics like `array<string, string>`, `Collection<int, User>`, `list<string>`, or relation generics like `BelongsTo<Team, $this>`. Always use the single-line format:
+The one exception is PHPStan type annotations that carry information the native type declaration *cannot*, such as generics like `array<string, string>`, `Collection<int, User>`, `list<string>`, or relation generics like `BelongsTo<Team, $this>`. Always use the single-line format:
 
 ```php
 /** @var Collection<int, User> */
 $users = User::all();
 ```
 
-A docblock that only restates the signature is redundant — remove it. If a method declares `: void` / `: array` / `: bool`, drop the `@return`; if a property is plainly a string or bool, drop the `@var`. Keep the annotation only when it adds a generic the signature can't hold.
+A docblock that only restates the signature is redundant, so remove it. If a method declares `: void` / `: array` / `: bool`, drop the `@return`; if a property is plainly a string or bool, drop the `@var`. Keep the annotation only when it adds a generic the signature can't hold.
 
 ## Descriptive Variable Names
 
-**Never use single-letter variables.** Use the best possible variable name — clear and precise, but not needlessly long.
+**Never use single-letter variables.** Use the best possible variable name: clear and precise, but not needlessly long.
 
 Wrong: `foreach ($items as $k => $v)`, `fn ($c) =>`, `catch (Throwable $e)`
+
 Right: `foreach ($items as $key => $item)`, `fn (Credential $credential) =>`, `catch (Throwable $exception)`
 
 ## Inline Single-Use Variables
@@ -105,7 +106,7 @@ public function handle(Request $request): Response
 
 ## Test Behavior, Not Tautologies
 
-A test only earns its place if it verifies observable behavior. A unit test that feeds a function an input and asserts the output it was literally written to produce is a tautology, not a test — delete it and cover the behavior through the feature instead.
+A test only earns its place if it verifies observable behavior. A unit test that feeds a function an input and asserts the output it was literally written to produce is a tautology, not a test. Delete it and cover the behavior through the feature instead.
 
 ```php
 // Wrong - restates the function body; proves nothing
@@ -125,4 +126,4 @@ Only write a standalone unit test when the unit has non-trivial logic (a real tr
 
 ## Atomic Commits
 
-Keep commits small and focused. Each commit should represent one logical change. Keep PRs small and reviewable — don't bundle unrelated changes together.
+Keep commits small and focused. Each commit should represent one logical change. Keep PRs small and reviewable, and don't bundle unrelated changes together.

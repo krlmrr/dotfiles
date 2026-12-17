@@ -17,7 +17,7 @@ Only ever pass `create()` / `update()` explicit, validated data (validation live
 
 ## Factories: the `#[UseFactory]` attribute
 
-*Which* factory builds a model is configuration, so declare it with the attribute. Keep the `HasFactory` trait (it provides `::factory()`), but drop the `/** @use HasFactory<...> */` generic — once `#[UseFactory]` is present the generic is redundant (larastan reads the attribute; runtime resolution comes from it).
+*Which* factory builds a model is configuration, so declare it with the attribute. Keep the `HasFactory` trait (it provides `::factory()`), but drop the `/** @use HasFactory<...> */` generic, since once `#[UseFactory]` is present the generic is redundant (larastan reads the attribute; runtime resolution comes from it).
 
 ```php
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -39,9 +39,9 @@ class User extends Authenticatable
 
 ## Attributes are for config only
 
-Model PHP attributes carry *configuration* — `#[UseFactory]`, `#[ObservedBy]`, `#[ScopedBy]`, `#[CollectedBy]`. Anything schema-shaped stays a property or method:
+Model PHP attributes carry *configuration*: `#[UseFactory]`, `#[ObservedBy]`, `#[ScopedBy]`, `#[CollectedBy]`. Anything schema-shaped stays a property or method:
 
-- `$guarded`, `$hidden` → properties — never `#[Fillable]` / `#[Hidden]`
+- `$guarded`, `$hidden` → properties, never `#[Fillable]` / `#[Hidden]`
 - casts → the `casts()` method
 
 ## Acting on the authenticated user

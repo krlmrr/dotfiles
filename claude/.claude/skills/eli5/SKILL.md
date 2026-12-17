@@ -18,10 +18,10 @@ If the selection is a fragment, read the surrounding file so the explanation is 
 
 ## How to Explain
 
-- Start with one sentence: what this code does, in everyday terms.
-- Use a short real-world analogy when it genuinely helps. Skip it when it would be forced.
-- Walk through the code in order, in small steps. Name each piece by what it does, not by syntax jargon. When a technical term matters, say it once and explain it in the same breath.
-- Point out anything surprising: a hidden side effect, a framework doing work behind the scenes (Laravel magic, Vue reactivity, Lua metatables), an edge case.
-- End with one line on why someone would write it this way.
-- Keep it short. A few short paragraphs or a handful of bullets, not an essay. Quote only the bits of code you are talking about.
+Keep the whole answer under 80 words. Small selections get even less.
+
+- One sentence: what this code does, in everyday terms.
+- Then at most 3 short bullets for the parts that need it. Name each piece by what it does, not by syntax jargon.
+- Mention a surprise (a hidden side effect, framework magic, an edge case) only if there is one, inside those bullets.
+- No headings, no analogies unless one line makes it click, no closing summary.
 - Explain only. Don't suggest refactors or edit any files unless asked.

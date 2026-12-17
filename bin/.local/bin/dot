@@ -210,16 +210,52 @@ if command -v herdr >/dev/null 2>&1 \
         || echo "Could not install the Heeler herdr plugin."
 fi
 
-# --- Register the Claude hook ----------------------------------------------
-# ~/.claude/settings.json holds unrelated machine state: a large permissions
-# allowlist, model, statusLine, enabledPlugins, theme, and a SessionStart hook
-# installed by herdr that is not in this repo. It cannot be owned or symlinked,
-# only merged into.
-python3 - "$HOME/.claude/settings.json" <<'PYHOOK'
+# --- Merge the shared Claude settings ---------------------------------------
+# ~/.claude/settings.json also holds machine state that must stay local: the
+# permissions allowlist Claude grows on every "always allow", and hooks that
+# herdr and rex install. Claude saves the whole file on each change, which
+# would replace a symlink, so the shared keys in settings.shared.json are
+# merged in instead. Shared values win; hooks are added only when missing.
+python3 - "$HOME/.claude/settings.json" "$DOTFILES/claude/.claude/settings.shared.json" <<'PYMERGE'
 import json, os, sys
 
-path = sys.argv[1]
-command = "python3 '%s/.claude/hooks/comment-check.py'" % os.path.expanduser("~")
+path, shared_path = sys.argv[1], sys.argv[2]
+home = os.path.expanduser("~")
+
+
+def expand(value):
+    if isinstance(value, str):
+        return value.replace("$HOME", home)
+    if isinstance(value, list):
+        return [expand(item) for item in value]
+    if isinstance(value, dict):
+        return {key: expand(item) for key, item in value.items()}
+    return value
+
+
+def merge(target, source):
+    for key, value in source.items():
+        if isinstance(value, dict) and isinstance(target.get(key), dict):
+            merge(target[key], value)
+        else:
+            target[key] = value
+
+
+def merge_hooks(target, source):
+    for event, entries in source.items():
+        existing = target.setdefault(event, [])
+        commands = {
+            hook.get("command")
+            for entry in existing
+            for hook in entry.get("hooks", [])
+        }
+        for entry in entries:
+            if not any(hook.get("command") in commands for hook in entry.get("hooks", [])):
+                existing.append(entry)
+
+
+with open(shared_path) as handle:
+    shared = expand(json.load(handle))
 
 try:
     with open(path) as handle:
@@ -227,28 +263,14 @@ try:
 except (OSError, ValueError):
     settings = {}
 
-hooks = settings.setdefault("hooks", {})
-entries = hooks.setdefault("PostToolUse", [])
-
-for entry in entries:
-    for hook in entry.get("hooks", []):
-        if "comment-check.py" in hook.get("command", ""):
-            hook["command"] = command
-            break
-    else:
-        continue
-    break
-else:
-    entries.append({
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [{"type": "command", "command": command, "timeout": 10}],
-    })
+merge_hooks(settings.setdefault("hooks", {}), shared.pop("hooks", {}))
+merge(settings, shared)
 
 os.makedirs(os.path.dirname(path), exist_ok=True)
 with open(path, "w") as handle:
     json.dump(settings, handle, indent=2)
     handle.write("\n")
-PYHOOK
+PYMERGE
 
 echo "Done."
 }

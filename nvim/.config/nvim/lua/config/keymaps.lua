@@ -39,8 +39,17 @@ vim.keymap.set("n", "<leader>th", function()
 end, { desc = "[T]oggle inlay [H]ints" })
 
 -- Diagnostics
-vim.keymap.set("n", "[d", vim.diagnostic.goto_prev, { desc = "Go to previous diagnostic message" })
-vim.keymap.set("n", "]d", vim.diagnostic.goto_next, { desc = "Go to next diagnostic message" })
+local function show_diagnostic_float(diagnostic, bufnr)
+	if diagnostic then
+		vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor", focus = false })
+	end
+end
+vim.keymap.set("n", "[d", function()
+	vim.diagnostic.jump({ count = -1, on_jump = show_diagnostic_float })
+end, { desc = "Go to previous diagnostic message" })
+vim.keymap.set("n", "]d", function()
+	vim.diagnostic.jump({ count = 1, on_jump = show_diagnostic_float })
+end, { desc = "Go to next diagnostic message" })
 
 -- Terminal (floating terminal is in floatterm.lua plugin)
 -- Esc exits terminal mode for non-floating terminals

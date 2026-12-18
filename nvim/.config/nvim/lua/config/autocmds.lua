@@ -117,6 +117,7 @@ vim.api.nvim_create_autocmd("TermOpen", {
 
 -- Show "Saved." on file write
 vim.api.nvim_create_autocmd("BufWritePost", {
+	group = vim.api.nvim_create_augroup("SavedMessage", { clear = true }),
 	callback = function()
 		vim.cmd('echo "Saved."')
 	end,

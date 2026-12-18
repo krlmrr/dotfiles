@@ -250,6 +250,15 @@ return {
 				hijack_netrw_behavior = "disabled",
 				hide_root_node = true,
 				bind_to_cwd = true,
+				components = {
+					name = function(config, node, state)
+						local result = require("neo-tree.sources.common.components").name(config, node, state)
+						if node:get_depth() == 1 and node.type == "directory" then
+							result.text = vim.fn.fnamemodify(node.path, ":t") .. result.text:sub(#node.name + 1)
+						end
+						return result
+					end,
+				},
 				cwd_target = {
 					sidebar = "global",
 				},

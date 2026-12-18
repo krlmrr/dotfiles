@@ -248,6 +248,7 @@ vim.o.completeopt = "menuone,noselect"
 
 -- Misc
 vim.opt.shortmess:append("s")
+vim.o.report = 9999
 
 -- Diagnostics
 vim.diagnostic.config({

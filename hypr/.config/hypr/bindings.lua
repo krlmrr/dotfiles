@@ -218,6 +218,7 @@ o.bind("SUPER + SHIFT + F", "File manager (cwd)", "omarchy-launch-terminal spf")
 
 o.bind("SUPER + comma", "Dismiss all notifications", "omarchy-shell notifications dismissAll")
 
+o.bind("SUPER + SHIFT + S", "Screenshot", "omarchy-capture-screenshot")
 o.bind("SUPER + CTRL + code:13", "Screenshot", "omarchy-capture-screenshot")
 o.bind(
   "SUPER + CTRL + code:14",

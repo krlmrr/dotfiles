@@ -4,9 +4,9 @@
     "layout": {
       "center": [
         {
+          "id": "omarchy.clock",
           "format": "ddd d MMM h:mm AP",
           "formatAlt": "d MMMM 'W'ww yyyy",
-          "id": "omarchy.clock",
           "verticalFormat": "HH\n—\nmm"
         }
       ],
@@ -56,7 +56,7 @@
           "id": "omarchy.tray"
         },
         {
-          "id": "karlm.flock"
+          "id": "karlm.roost"
         },
         {
           "id": "karlm.tuple"

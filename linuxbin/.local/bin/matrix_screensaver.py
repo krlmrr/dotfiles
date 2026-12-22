@@ -1,24 +1,11 @@
 #!/usr/bin/env python3
-"""OneDark Matrix Screensaver - Terminal-based falling code animation."""
+"""Matrix screensaver: falling code in the terminal's own (theme) colors."""
 
 import curses
 import random
 import time
 import string
 import sys
-
-# OneDark color palette
-COLORS = {
-    "bg": (40, 44, 52),
-    "green": (152, 195, 121),
-    "blue": (97, 175, 239),
-    "red": (224, 108, 117),
-    "yellow": (229, 192, 123),
-    "purple": (198, 120, 221),
-    "cyan": (86, 182, 194),
-    "gray": (171, 178, 191),
-    "dark_gray": (92, 99, 112),
-}
 
 CHAR_POOLS = {
     "katakana": "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン",
@@ -32,6 +19,9 @@ DECAY = 0.88
 MUTATE_CHANCE = 0.03
 THRESHOLD = 0.05
 DROPS_PER_COL = 2
+
+# A new window can report the pointer entering it, which is not the user.
+INPUT_GRACE = 1.0
 
 MOUSE_TRACKING_ON = "\033[?1003h\033[?1006h"
 MOUSE_TRACKING_OFF = "\033[?1003l\033[?1006l"
@@ -68,9 +58,6 @@ class Drop:
 def setup_colors(stdscr):
     curses.start_color()
     curses.use_default_colors()
-
-    for idx, (name, rgb) in enumerate(COLORS.items(), 1):
-        curses.init_color(idx, rgb[0] * 4, rgb[1] * 4, rgb[2] * 4)
 
     curses.init_pair(1, curses.COLOR_GREEN, -1)
     curses.init_pair(2, curses.COLOR_BLUE, -1)
@@ -119,6 +106,7 @@ def main(stdscr):
     max_y, max_x = stdscr.getmaxyx()
     intensity, glyphs, colors = build_grid(max_y, max_x)
     drops = build_drops(max_y, max_x)
+    started = time.monotonic()
 
     try:
         while True:
@@ -128,7 +116,7 @@ def main(stdscr):
                 intensity, glyphs, colors = build_grid(max_y, max_x)
                 drops = build_drops(max_y, max_x)
 
-            if stdscr.getch() != -1:
+            if stdscr.getch() != -1 and time.monotonic() - started > INPUT_GRACE:
                 break
 
             for drop in drops:

@@ -32,6 +32,9 @@ require("default.hypr.toggles")
 -- Float lazydocker (Super+Shift+D) centred at Omarchy's 875x600 floating size.
 o.window("^org\\.omarchy\\.omarchy-launch-docker-tui$", { tag = "+floating-window" })
 
+-- Matrix screensaver (linuxbin/.local/bin/omarchy-launch-screensaver).
+o.window("^org\\.omarchy\\.screensaver$", { float = true, fullscreen = true, no_anim = true })
+
 -- Launcher keys live in hypr/launcher-keys.lua.
 require("hypr.launcher-keys")
 

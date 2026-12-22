@@ -1,79 +1,71 @@
 #!/bin/bash
 
-# omarchy:summary=Launch the Omarchy screensaver in the default terminal on the system with the correct font configuration.
+# omarchy:summary=Launch the Matrix screensaver on every display, in the current theme's colors.
+# omarchy:args=[force]
 
-if omarchy-cmd-missing ttfx; then
-  exit 1
-fi
+STOCK=/usr/lib/omarchy-screensaver/omarchy-screensaver
+CLASS=org.omarchy.screensaver
+MATRIX="$(dirname "$(readlink -f "$0")")/matrix_screensaver.py"
 
-# Exit early if screensaver is already running
-pgrep -f '[o]rg.omarchy.screensaver' && exit 0
+omarchy-cmd-missing ghostty && exec "$STOCK" "$@"
 
-# Allow screensaver to be turned off but also force started
-if omarchy-toggle-enabled screensaver-off && [[ $1 != "force" ]]; then
-  exit 1
-fi
+# Omarchy stops the screensaver on activity and on lock by matching the stock
+# path in the command line, so carry that path as our first argument.
+[[ $1 == "$STOCK" ]] || exec "$0" "$STOCK" "$@"
+shift
 
+omarchy-toggle-enabled screensaver-off && [[ $1 != "force" ]] && exit 1
+
+exec 9>"$XDG_RUNTIME_DIR/matrix-screensaver.lock"
+flock -n 9 || exit 0
+
+cursor_invisible() {
+  hyprctl eval "hl.config({ cursor = { invisible = $1 } })" >/dev/null 2>&1
+}
+
+cleanup() {
+  hyprctl clients -j | jq -r --arg class "$CLASS" '.[] | select(.class == $class) | .pid' | xargs -r kill 2>/dev/null
+  cursor_invisible false
+}
+trap cleanup EXIT
+trap 'exit 0' TERM INT HUP QUIT
+
+windows() {
+  hyprctl clients -j | jq --arg class "$CLASS" '[.[] | select(.class == $class)] | length'
+}
+
+focus_monitor() {
+  hyprctl dispatch "hl.dsp.focus({ monitor = \"$1\" })" >/dev/null 2>&1
+}
+
+mapfile -t monitors < <(hyprctl monitors -j | jq -r '.[] | "\(.name) \(.specialWorkspace.name)"')
 focused=$(omarchy-hyprland-monitor-focused)
-terminal=$(xdg-terminal-exec --print-id)
+opened=0
 
-case $terminal in
-*Alacritty* | *ghostty* | *foot* | *kitty*) ;;
-*)
-  omarchy-notification-send -g ✋ "Screensaver only runs in Alacritty, Foot, Ghostty, or Kitty"
-  exit 1
-  ;;
-esac
+cursor_invisible true
 
-hypr_focus_monitor() {
-  hyprctl dispatch "hl.dsp.focus({ monitor = \"$1\" })" >/dev/null 2>&1 || hyprctl dispatch focusmonitor "$1" >/dev/null
-}
+for entry in "${monitors[@]}"; do
+  read -r monitor special <<<"$entry"
+  # Changing focus counts as activity, so leave it alone on a single display.
+  ((${#monitors[@]} > 1)) && focus_monitor "$monitor"
 
-hypr_exec() {
-  local command
-  printf -v command '%q ' "$@"
+  printf -v command '%q ' ghostty --gtk-single-instance=false --class="$CLASS" \
+    --font-size=17 --window-padding-x=0 --window-padding-y=0 \
+    --window-decoration=none --background-opacity=1 -e python3 "$MATRIX"
+  hyprctl dispatch "hl.dsp.exec_cmd([[[workspace ${special:-special:screensaver-$monitor}] $command]])" >/dev/null
 
-  hyprctl dispatch "hl.dsp.exec_cmd([[[workspace $workspace] $command]])" >/dev/null 2>&1 ||
-    hyprctl dispatch exec -- "[workspace $workspace]" bash -lc "$command" >/dev/null
-}
-
-SOCKET="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
-
-# Open Hyprland's event stream before spawning anything, so a terminal that maps
-# quickly can't emit its openwindow event before we are listening for it.
-exec {events}< <(socat -U - "UNIX-CONNECT:$SOCKET")
-
-# hypr_exec is async and a new window maps on whatever monitor is focused at that
-# moment. Block until this monitor's screensaver actually opens before moving
-# focus on -- otherwise slow-starting terminals all pile onto the last monitor.
-# The deadline is a safety net in case the window never appears.
-wait_for_screensaver_window() {
-  local line deadline=$((SECONDS + 5))
-  while ((SECONDS < deadline)) && IFS= read -r -t $((deadline - SECONDS)) -u "$events" line; do
-    [[ $line == openwindow\>\>*,org.omarchy.screensaver,* ]] && return 0
+  # A window opens on the focused display, so wait for it before moving on.
+  for ((i = 0; i < 50; i++)); do
+    (($(windows) > opened)) && break
+    sleep 0.1
   done
-}
+  opened=$(windows)
+done
 
-while read -r m special; do
-  hypr_focus_monitor "$m"
-  workspace=${special:-special:screensaver-$m}
+((${#monitors[@]} > 1)) && focus_monitor "$focused"
 
-  case $terminal in
-  *Alacritty*)
-    hypr_exec alacritty --class=org.omarchy.screensaver --config-file "$OMARCHY_PATH/default/alacritty/screensaver.toml" -e "$(dirname "$(readlink -f "$0")")"/omarchy-screensaver
-    ;;
-  *ghostty*)
-    hypr_exec ghostty --gtk-single-instance=false --class=org.omarchy.screensaver --config-file="$OMARCHY_PATH/default/ghostty/screensaver" --font-size=17 -e "$(dirname "$(readlink -f "$0")")"/omarchy-screensaver
-    ;;
-  *foot*)
-    hypr_exec foot --app-id=org.omarchy.screensaver --config="$OMARCHY_PATH/default/foot/screensaver.ini" -e "$(dirname "$(readlink -f "$0")")"/omarchy-screensaver
-    ;;
-  *kitty*)
-    hypr_exec kitty --class=org.omarchy.screensaver --override font_size=18 --override window_padding_width=0 -e "$(dirname "$(readlink -f "$0")")"/omarchy-screensaver
-    ;;
-  esac
-
-  wait_for_screensaver_window
-done < <(hyprctl monitors -j | jq -r '.[] | "\(.name) \(.specialWorkspace.name)"')
-
-hypr_focus_monitor "$focused"
+# Stay up until any display is dismissed: Omarchy treats our exit as the end of
+# the screensaver. cleanup then closes the rest.
+while ((opened > 0 && $(windows) >= opened)); do
+  sleep 0.3
+done
